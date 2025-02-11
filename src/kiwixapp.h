@@ -22,6 +22,7 @@
 #include <mutex>
 #include <iostream>
 #include <memory>
+#include <QStack>
 
 typedef TabBar::TabType TabType;
 
@@ -160,6 +161,17 @@ private:
 
     void updateActionIcons();
     void loadAndInstallTranslations(QTranslator& translator, const QString& filename, const QString& directory);
+
+    struct ClosedTabInfo {
+        QString url;
+        QString title;
+    };
+    QStack<ClosedTabInfo> m_closedTabs;
+
+public:
+    void pushClosedTab(const QString& url, const QString& title);
+    bool hasClosedTabs() const { return !m_closedTabs.isEmpty(); }
+    void reopenLastClosedTab();
 };
 
 QString getFileContent(QString filePath);

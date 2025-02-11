@@ -63,6 +63,7 @@ protected:
     void tabInserted(int index) override;
     void resizeEvent(QResizeEvent *) override;
     void tabLayoutChange() override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void adjustTabButtonPositions();
