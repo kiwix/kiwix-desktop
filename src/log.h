@@ -22,10 +22,14 @@ class Log
             CRITICAL
         };
 
-        Log(Level maxLevel = Level::NONE, std::string outfile = "");
+        Log();
         virtual ~Log();
 
         void info(const char *fmt, ...);
+        void debug(const char *fmt, ...);
+        void warn(const char *fmt, ...);
+        void error(const char *fmt, ...);
+        void critical(const char *fmt, ...);
 
     private:
         //  Facilitates the use of printf-style format string
@@ -33,6 +37,8 @@ class Log
         //  Use this in favour of spdlog's own non-standard formatting syntax
         //  I.e. {0:s} {1:d} {2:3.2f} -- etc
         std::string format(const char *fmt, va_list &args);
+        
+        //  Setup log level and output pattern for a spdlog::sink
         template<typename T> void configureDestination(T &sink);
 
         spdlog::sinks::stdout_sink_st *_terminalSink;
@@ -41,7 +47,9 @@ class Log
         spdlog::logger *_logHandle;
 
         std::string _logfilePath;
-        Level _maxLevel;
+        Level _minLevel;
 };
+
+static Log logger = Log();
 
 #endif  //  KIWIXLOG_H
