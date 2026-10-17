@@ -35,7 +35,7 @@ bool WebPage::acceptNavigationRequest(const QUrl &url, QWebEnginePage::Navigatio
         QDesktopServices::openUrl(url);
         break;
     default:
-        qDebug() << "Blocked navigation request to URL: " << url.toString();
+        logger->debug("Blocked navigation request to URL: %s", qPrintable(url.toString()));
         break;
     }
     return false;

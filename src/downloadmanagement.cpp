@@ -351,6 +351,8 @@ std::string DownloadManager::startDownload(const kiwix::Book& book, const QStrin
     if ( url.empty() )
         throwDownloadUnavailableError();
 
+    logger.debug("Trying to start download using libtorrent: %s", url.c_str());
+
     const QString bookId = QString::fromStdString(book.getId());
     try {
         lt::add_torrent_params params = lt::parse_magnet_uri(url);
@@ -358,10 +360,33 @@ std::string DownloadManager::startDownload(const kiwix::Book& book, const QStrin
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
         const auto torrentHash = toHexString(params.info_hashes.get_best());
+
+        logger.info("Now downloading using libtorrent: %s", url.c_str());
         return LTPREFIX + torrentHash;
     } catch ( const std::exception& e ) {
-        std::cerr << "Failed to start the download of " << url << ": "
-                  << e.what() << std::endl;
+        logger.error("Failed to start the download of %s : %s", url.c_str(), e.what());
+        return "";
+    }
+}
+#endif
+
+std::string DownloadManager::startDownload(const kiwix::Book& book, const QString& downloadDirPath)
+{
+    std::string downloadId;
+#if defined(ENABLE_LIBTORRENT)
+    downloadId = startTorrentDownload(book, downloadDirPath.toStdString());
+    if ( !downloadId.empty() )
+        return downloadId;
+#endif
+
+    const std::string& url = book.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT);
+    const QString bookId = QString::fromStdString(book.getId());
+
+    try {
+        const auto d = mp_downloader->startDownload(url, downloadDirPath.toStdString());
+        downloadId = d->getDid();
+    } catch (std::exception& e) {
+>>>>>>> 65f72c9 (Implement new logger in favour of existing writes to stdout)
         throwDownloadUnavailableError();
     }
     return ""; // unreachable
