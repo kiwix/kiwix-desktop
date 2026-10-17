@@ -632,7 +632,7 @@ QString getFileContent(QString filePath)
 {
     QFile file(filePath);
     if (!(file.open(QFile::ReadOnly))) {
-      qWarning("Error opening %s", qPrintable(filePath));
+      logger->warn("Error opening %s", qPrintable(filePath));
       return QString();
     }
     QString content= QString(file.readAll());
@@ -671,7 +671,7 @@ QJsonObject loadThemeValues(const QString &path)
     QJsonParseError error;
     const auto doc = QJsonDocument::fromJson(getFileContent(path).toUtf8(), &error);
     if (!doc.isObject())
-        qWarning() << "Invalid theme file" << path << error.errorString();
+        logger->warn("Invalid theme file %s %s", qPrintable(path), qPrintable(error.errorString()));
     QJsonObject values = doc.object();
     const QJsonObject sizes = cssConstantValues();
     for (auto it = sizes.begin(); it != sizes.end(); ++it)
@@ -762,7 +762,7 @@ QColor themeColor(const QString &name)
     static QSet<QString> reported; // GUI thread only
     if (!reported.contains(name)) {
         reported.insert(name);
-        qWarning() << "No colour" << name << "in the theme";
+        logger->warn("No colour %s in the theme", qPrintable(name));
     }
     return QColor();
 }
