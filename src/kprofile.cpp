@@ -104,7 +104,7 @@ void KProfile::openFile(QWebEngineDownloadRequest* download)
         });
         download->accept();
     } else {
-        qDebug()<<"tmp file err";
+        logger->debug("tmp file err");
         download->cancel();
     }
 }
@@ -157,7 +157,7 @@ void ExternalReqInterceptor::interceptRequest(QWebEngineUrlRequestInfo &info)
     const QString reqUrl = info.requestUrl().toString();
     if (!reqUrl.startsWith("zim://"))
     {
-        qDebug() << "Blocked external request to URL: " << reqUrl;
+        logger->debug("Blocked external request to URL: %s", qPrintable(reqUrl));
         info.block(true);
     }
 }
