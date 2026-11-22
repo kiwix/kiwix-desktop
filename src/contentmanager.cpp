@@ -678,7 +678,7 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
     const std::string fileGlob = kiwix::getLastPathElement(bookPath) + "*";
 
     if ( fileGlob == "*" ) {
-        logger.error("%s\n", MSG_FOR_PREVENTED_RMSTAR_OPERATION);
+        logger->error("%s\n", MSG_FOR_PREVENTED_RMSTAR_OPERATION);
         return;
     }
 
@@ -1048,7 +1048,7 @@ const char* monitoredDirZimFileHandlingMsgs[] = {
 
 bool ContentManager::handleZimFileInMonitoredDirLogged(QString dir, QString fileName)
 {
-    logger->debug("ContentManager::handleZimFileInMonitoredDir($s, %s)", qPrintable(dir), qPrintable(fileName));
+    logger->debug("ContentManager::handleZimFileInMonitoredDir(%s, %s)", qPrintable(dir), qPrintable(fileName));
     const int status = handleZimFileInMonitoredDir(dir, fileName);
     logger->debug("\t %s", monitoredDirZimFileHandlingMsgs[status]);
     return status == MonitoredZimFileInfo::ADDED_TO_THE_LIBRARY;

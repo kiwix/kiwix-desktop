@@ -392,10 +392,12 @@ std::string DownloadManager::startDownload(const kiwix::Book& book)
         const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
+
         const auto torrentHash = toHexString(params.ti->info_hashes().get_best());
         return LTPREFIX + torrentHash;
+        
     } catch ( const std::exception& e ) {
-        logger.error("Failed to start the download of book %s: %s", book.getId().c_str(), e.what());
+        logger->error("Failed to start the download of book %s: %s", book.getId().c_str(), e.what());
 
         throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
         throwDownloadUnavailableError();
