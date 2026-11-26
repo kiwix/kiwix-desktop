@@ -22,7 +22,6 @@
 #include <QSet>
 #include <QDebug>
 #include <thread>
-#include <iostream>
 #include <QMessageBox>
 #if defined(Q_OS_WIN)
 #include <QWindow>
@@ -32,12 +31,11 @@
 #include <qpa/qplatformwindow_p.h>
 #endif
 #endif  //  Q_OS_WIN
-#if defined(__linux__)
-#define KIWIX_LINUX_SUGGESTED_FD_LIMIT 300
+#if defined(Q_OS_LINUX)
+constexpr int LINUX_FD_SOFTLIMIT = 1024;
+constexpr int LINUX_FD_HARDLIMIT = 4096;
 #include <sys/resource.h>
-#endif  //  __linux__
-
-
+#endif  //  Q_OS_LINUX
 
 const QString DEFAULT_SAVE_DIR = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
 
@@ -129,15 +127,17 @@ void KiwixApp::init()
 #endif
     }
 #endif
-#ifdef __linux__
+#ifdef Q_OS_LINUX
     rlimit limits;
-    getrlimit(RLIMIT_NOFILE, &limits);
-
-    if(limits.rlim_cur < KIWIX_LINUX_SUGGESTED_FD_LIMIT || limits.rlim_max < KIWIX_LINUX_SUGGESTED_FD_LIMIT)
+    if(getrlimit(RLIMIT_NOFILE, &limits) != -1)
     {
-        showMessage(gt("low-fd-limit-warning"), gt("low-fd-limit"), QMessageBox::Warning);
-        std::cout << "Warning: Continuing with low FD limit. Soft[" << limits.rlim_cur << "] | Hard[" << limits.rlim_max << "]" << std::endl;
+        /* Check for one of the primary causes of 'Too many open files' */
+        if(limits.rlim_cur < LINUX_FD_SOFTLIMIT)
+            qWarning("WARNING: Kiwix expected a minimum file descriptor soft-limit of %d, you have %d, Kiwix might not work properly. Set another user limit with ulimit.", LINUX_FD_SOFTLIMIT, static_cast<int>(limits.rlim_cur));
+        if(limits.rlim_max < LINUX_FD_HARDLIMIT)
+            qWarning("WARNING: Kiwix expected a minimum file descriptor hard-limit of %d, you have %d, Kiwix might not work properly. Set another user limit with ulimit.", LINUX_FD_HARDLIMIT, static_cast<int>(limits.rlim_max));
     }
+
 #endif
     connect(this, &QtSingleApplication::messageReceived, this, [=](const QString &message) {
         if (!message.isEmpty()) {
