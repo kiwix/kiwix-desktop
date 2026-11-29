@@ -4,6 +4,7 @@
 
 #include <QCursor>
 #include <QEvent>
+#include <QMouseEvent>
 #include <QPainter>
 
 ContentManagerTreeView::ContentManagerTreeView(QWidget *parent)
@@ -29,6 +30,35 @@ bool ContentManagerTreeView::viewportEvent(QEvent *event)
         }
     }
     return QTreeView::viewportEvent(event);
+}
+
+void ContentManagerTreeView::mousePressEvent(QMouseEvent *event)
+{
+    QTreeView::mousePressEvent(event);
+    // The delegate handles the clicks, so the view doesn't select the clicked
+    // book itself: select it here, like the arrow keys do. (Without scrolling
+    // to it, as the view doesn't on clicks.)
+    if (event->button() == Qt::LeftButton) {
+        const QModelIndex book = bookIndex(indexAt(event->position().toPoint()));
+        if (book.isValid() && selectionModel()) {
+            const bool autoScroll = hasAutoScroll();
+            setAutoScroll(false);
+            selectionModel()->setCurrentIndex(book, QItemSelectionModel::ClearAndSelect);
+            setAutoScroll(autoScroll);
+        }
+    }
+}
+
+QModelIndex ContentManagerTreeView::moveCursor(CursorAction cursorAction, Qt::KeyboardModifiers modifiers)
+{
+    // The keys move from book to book: a book's other columns and its
+    // description (which can't be selected) are part of it.
+    QModelIndex index = QTreeView::moveCursor(cursorAction, modifiers);
+    if (cursorAction == MoveDown && isDescriptionIndex(index)) {
+        const QModelIndex below = indexBelow(index);
+        index = below.isValid() ? below : currentIndex();
+    }
+    return bookIndex(index);
 }
 
 void ContentManagerTreeView::drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const

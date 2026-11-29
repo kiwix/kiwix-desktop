@@ -206,6 +206,8 @@ void ContentManagerDelegate::paint(QPainter *painter, const QStyleOptionViewItem
     // is under the mouse, and both selected with the book (descriptions can't
     // be selected themselves).
     QStyleOptionViewItem itemOption = option;
+    // No focus frame: the selection already shows the current book.
+    itemOption.state &= ~QStyle::State_HasFocus;
     if (const auto view = qobject_cast<const ContentManagerTreeView*>(option.widget)) {
         const auto book = bookIndex(index);
         if (view->selectionModel() && view->selectionModel()->isSelected(book))
