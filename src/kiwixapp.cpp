@@ -18,6 +18,8 @@
 #include <QGuiApplication>
 #include <QStyleHints>
 #include <QJsonDocument>
+#include <QHash>
+#include <QSet>
 #include <QDebug>
 #include <thread>
 #include <QMessageBox>
@@ -704,12 +706,28 @@ QString themeAwareCss(const QString &cssPath)
 
 QColor themeColor(const QString &name)
 {
-    const QJsonValue value = currentThemeValues().value(name);
-    if (!value.isString()) {
+    // Parsed once per theme: this is called while painting.
+    static const auto parseColors = [](const QJsonObject &values) {
+        QHash<QString, QColor> colors;
+        for (auto it = values.begin(); it != values.end(); ++it) {
+            const QColor color(it.value().toString());
+            if (color.isValid())
+                colors.insert(it.key(), color);
+        }
+        return colors;
+    };
+    static const QHash<QString, QColor> lightColors = parseColors(loadThemeValues(":/themes/light.json"));
+    static const QHash<QString, QColor> darkColors = parseColors(loadThemeValues(":/themes/dark.json"));
+    const auto &colors = isDarkThemeInUse() ? darkColors : lightColors;
+    const auto it = colors.constFind(name);
+    if (it != colors.cend())
+        return *it;
+    static QSet<QString> reported; // GUI thread only
+    if (!reported.contains(name)) {
+        reported.insert(name);
         qWarning() << "No colour" << name << "in the theme";
-        return QColor();
     }
-    return QColor(value.toString());
+    return QColor();
 }
 
 QString themeAwareIconPath(const QString &name)
