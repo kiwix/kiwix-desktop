@@ -15,12 +15,12 @@ ContentManagerDelegate::ContentManagerDelegate(QObject *parent)
     : QStyledItemDelegate(parent), baseButton(new QPushButton)
 {
     auto updateBaseButton = [this]() {
-        baseButton->setStyleSheet("background-color: #00000000;"
-                                  "border: 0;"
-                                  "font-weight: bold;"
-                                  "font-family: Selawik;"
-                                  "color: " + themeColor("BOOK_BUTTON_TEXT").name() + ";"
-                                  "margin: 4px;");
+        baseButton->setStyleSheet(themeAwareStyleSheet("background-color: #00000000;"
+                                                       "border: 0;"
+                                                       "font-weight: bold;"
+                                                       "font-family: Selawik;"
+                                                       "color: {{BOOK_BUTTON_TEXT}};"
+                                                       "margin: 4px;"));
     };
     updateBaseButton();
     if (KiwixApp::instance() && KiwixApp::instance()->getSettingsManager()) {

@@ -41,8 +41,8 @@ KiwixChoiceBox::KiwixChoiceBox(QWidget *parent) :
         this->setStyleSheet(styleSheet);
         choiceSelector->setStyleSheet(styleSheet);
         ui->currentChoices->setStyleSheet(
-            "#currentChoices{border: 1px solid " + themeColor("BORDER").name() + ";}");
-        searcher->setStyleSheet("QLineEdit{color: " + themeColor("PLACEHOLDER_TEXT").name() + ";}");
+            themeAwareStyleSheet("#currentChoices{border: 1px solid {{BORDER}};}"));
+        searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{PLACEHOLDER_TEXT}};}"));
     };
     currentChoicesLayout = new FlowLayout(ui->currentChoices, 4, 2, 2);
     searcher = new KiwixLineEdit();
@@ -62,7 +62,7 @@ KiwixChoiceBox::KiwixChoiceBox(QWidget *parent) :
     });
 
     connect(searcher, &QLineEdit::textChanged, [=](QString search) {
-        searcher->setStyleSheet("QLineEdit{color: " + themeColor("INPUT_TEXT").name() + ";}");
+        searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{INPUT_TEXT}};}"));
         QFontMetrics fm = searcher->fontMetrics();
         auto w = fm.horizontalAdvance(search) + 20;
         if (w + 4 < ui->currentChoices->width()) {
@@ -85,7 +85,7 @@ KiwixChoiceBox::KiwixChoiceBox(QWidget *parent) :
     });
 
     choiceSelector->setVisible(false);
-    searcher->setStyleSheet("QLineEdit{color: " + themeColor("PLACEHOLDER_TEXT").name() + ";}");
+    searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{PLACEHOLDER_TEXT}};}"));
 
     connect(searcher, &KiwixLineEdit::focusedOut, [=]() {
         hideOptions();
@@ -138,17 +138,17 @@ void KiwixChoiceBox::hideOptions()
     if (choiceSelector->selectedItems().isEmpty()) {
         showPlaceholder();
     }
-    searcher->setStyleSheet("QLineEdit{color: " + themeColor("PLACEHOLDER_TEXT").name() + ";}");
+    searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{PLACEHOLDER_TEXT}};}"));
     choiceSelector->setVisible(false);
     ui->currentChoices->setStyleSheet(
-        "#currentChoices{border: 1px solid " + themeColor("BORDER").name() + ";}");
+        themeAwareStyleSheet("#currentChoices{border: 1px solid {{BORDER}};}"));
     searcher->clearFocus();
 }
 
 void KiwixChoiceBox::showOptions()
 {
     ui->currentChoices->setStyleSheet(
-        "#currentChoices{border: 2px solid " + themeColor("FOCUS_BORDER").name() + ";}");
+        themeAwareStyleSheet("#currentChoices{border: 2px solid {{FOCUS_BORDER}};}"));
     adjustSize();
     choiceSelector->setVisible(true);
     choiceSelector->raise();
