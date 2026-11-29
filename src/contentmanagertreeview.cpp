@@ -13,23 +13,41 @@ ContentManagerTreeView::ContentManagerTreeView(QWidget *parent)
     viewport()->setMouseTracking(true);
 }
 
-bool ContentManagerTreeView::viewportEvent(QEvent *event)
+void ContentManagerTreeView::updateHoveredBook(const QPoint &pos)
 {
     // The view only repaints the row under the mouse: repaint all when the
     // hovered book changes, so that its other row follows.
-    const auto type = event->type();
-    if (type == QEvent::MouseMove || type == QEvent::HoverMove
-     || type == QEvent::Leave || type == QEvent::HoverLeave) {
-        const bool inside = type == QEvent::MouseMove || type == QEvent::HoverMove;
-        const QModelIndex book = inside
-            ? bookIndex(indexAt(viewport()->mapFromGlobal(QCursor::pos())))
-            : QModelIndex();
-        if (m_hoveredBook != book) {
-            m_hoveredBook = book;
-            viewport()->update();
-        }
+    const QModelIndex book = viewport()->rect().contains(pos)
+        ? bookIndex(indexAt(pos))
+        : QModelIndex();
+    if (m_hoveredBook != book) {
+        m_hoveredBook = book;
+        viewport()->update();
+    }
+}
+
+bool ContentManagerTreeView::viewportEvent(QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::MouseMove:
+    case QEvent::HoverMove:
+        updateHoveredBook(static_cast<QSinglePointEvent *>(event)->position().toPoint());
+        break;
+    case QEvent::Leave:
+    case QEvent::HoverLeave:
+        updateHoveredBook(QPoint(-1, -1));
+        break;
+    default:
+        break;
     }
     return QTreeView::viewportEvent(event);
+}
+
+void ContentManagerTreeView::verticalScrollbarValueChanged(int value)
+{
+    QTreeView::verticalScrollbarValueChanged(value);
+    // Scrolling moves the books under a still mouse without a hover event.
+    updateHoveredBook(viewport()->mapFromGlobal(QCursor::pos()));
 }
 
 void ContentManagerTreeView::mousePressEvent(QMouseEvent *event)
