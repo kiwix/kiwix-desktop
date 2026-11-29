@@ -302,6 +302,16 @@ QTabBar::scroller {
     Find Search page
 */
 
+/* The bars below the articles are drawn on the page. (Type selectors and
+   direct children: weaker than the rules of their widgets and states, and
+   not applied to their popups.) */
+FindInPageBar,
+FindInPageBar > QWidget,
+TextToSpeechBar,
+TextToSpeechBar > QWidget {
+    background-color: {{PAGE_BACKGROUND}};
+}
+
 #FindInPageBar {
     border-top: 1px solid {{BORDER}};
 }
