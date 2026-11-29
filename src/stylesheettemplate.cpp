@@ -15,14 +15,19 @@ QString keepThemeBlocks(const QString &styleSheet, const QString &themeName)
     while ((match = blockStart.match(styleSheet, pos)).hasMatch()) {
         result += styleSheet.mid(pos, match.capturedStart() - pos);
         qsizetype end = match.capturedEnd();
-        for (int depth = 1; depth > 0 && end < styleSheet.size(); ++end) {
+        int depth = 1;
+        for (; depth > 0 && end < styleSheet.size(); ++end) {
             if (styleSheet[end] == '{')
                 ++depth;
             else if (styleSheet[end] == '}')
                 --depth;
         }
-        if (match.captured(1) == themeName)
-            result += styleSheet.mid(match.capturedEnd(), end - 1 - match.capturedEnd());
+        if (depth > 0)
+            qWarning() << "Unterminated @theme block:" << match.captured(1);
+        if (match.captured(1) == themeName) {
+            const qsizetype contentEnd = depth == 0 ? end - 1 : end;
+            result += styleSheet.mid(match.capturedEnd(), contentEnd - match.capturedEnd());
+        }
         pos = end;
     }
     return result + styleSheet.mid(pos);
@@ -33,6 +38,10 @@ QString keepThemeBlocks(const QString &styleSheet, const QString &themeName)
 QString renderStyleSheetTemplate(QString styleSheet, const QString &themeName,
                                  const QJsonObject &values)
 {
+    // Comments may contain braces, semicolons or placeholders: drop them first.
+    static const QRegularExpression comment("/\\*.*?\\*/",
+                                            QRegularExpression::DotMatchesEverythingOption);
+    styleSheet.remove(comment);
     styleSheet = keepThemeBlocks(styleSheet, themeName);
 
     for (auto it = values.begin(); it != values.end(); ++it) {
