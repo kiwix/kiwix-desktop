@@ -43,7 +43,8 @@ void ContentManagerTreeView::mousePressEvent(QMouseEvent *event)
         if (book.isValid() && selectionModel()) {
             const bool autoScroll = hasAutoScroll();
             setAutoScroll(false);
-            selectionModel()->setCurrentIndex(book, QItemSelectionModel::ClearAndSelect);
+            selectionModel()->setCurrentIndex(book, QItemSelectionModel::ClearAndSelect
+                                                    | QItemSelectionModel::Rows);
             setAutoScroll(autoScroll);
         }
     }
