@@ -594,6 +594,12 @@ ContentManagerSide,
     background-color: {{PAGE_BACKGROUND}};
 }
 
+/* The settings page is drawn like its tab. */
+SettingsView,
+SettingsView QWidget {
+    background-color: {{SURFACE}};
+}
+
 /* -----------------------------------------
     Scroll bars of the book list, the library side panel and the settings:
     the platform's are hardly visible on the dark background.
