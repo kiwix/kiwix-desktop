@@ -81,6 +81,19 @@ void ContentManagerTreeView::mousePressEvent(QMouseEvent *event)
     }
 }
 
+void ContentManagerTreeView::focusInEvent(QFocusEvent *event)
+{
+    QTreeView::focusInEvent(event);
+    // There's no focus frame: when the keys bring the focus and no book is
+    // selected, select the current one (Qt makes the first one current), so
+    // that the list shows where the keys start from.
+    if (event->reason() != Qt::MouseFocusReason && selectionModel()
+     && !selectionModel()->hasSelection() && currentIndex().isValid()) {
+        selectionModel()->select(bookIndex(currentIndex()),
+                                 QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    }
+}
+
 QModelIndex ContentManagerTreeView::moveCursor(CursorAction cursorAction, Qt::KeyboardModifiers modifiers)
 {
     // The keys move from book to book: a book's other columns and its
