@@ -602,15 +602,16 @@ SettingsView QWidget {
 
 /* -----------------------------------------
     Scroll bars of the book list, the library side panel and the settings:
-    the platform's are hardly visible on the dark background.
+    flat, like the ones of the article pages (Chromium's).
     (Child selectors: only the scroll areas' own scroll bars.)
+    The track is drawn by the pages and the handle's borders: the light
+    main view sets the background of everything in it (see MainWindow).
 */
 
-@theme dark {
 #m_view > QWidget > QScrollBar,
 ContentManagerSide QScrollArea > QWidget > QScrollBar,
 SettingsView > QWidget > QScrollBar {
-    background-color: {{WINDOW_BACKGROUND}};
+    background-color: {{SCROLL_BAR_TRACK}};
     border: none;
     margin: 0;
 }
@@ -618,40 +619,54 @@ SettingsView > QWidget > QScrollBar {
 #m_view > QWidget > QScrollBar:vertical,
 ContentManagerSide QScrollArea > QWidget > QScrollBar:vertical,
 SettingsView > QWidget > QScrollBar:vertical {
-    width: 12px;
+    width: 15px;
 }
 
 #m_view > QWidget > QScrollBar:horizontal,
 ContentManagerSide QScrollArea > QWidget > QScrollBar:horizontal,
 SettingsView > QWidget > QScrollBar:horizontal {
-    height: 12px;
+    height: 15px;
 }
 
 #m_view > QWidget > QScrollBar::handle,
 ContentManagerSide QScrollArea > QWidget > QScrollBar::handle,
 SettingsView > QWidget > QScrollBar::handle {
-    background-color: {{MUTED}};
-    border-radius: 4px;
-    margin: 2px;
+    background-color: {{SCROLL_BAR_HANDLE}};
+}
+
+#m_view > QWidget > QScrollBar::handle:hover,
+ContentManagerSide QScrollArea > QWidget > QScrollBar::handle:hover,
+SettingsView > QWidget > QScrollBar::handle:hover {
+    background-color: {{SCROLL_BAR_HANDLE_HOVER}};
+}
+
+#m_view > QWidget > QScrollBar::handle:pressed,
+ContentManagerSide QScrollArea > QWidget > QScrollBar::handle:pressed,
+SettingsView > QWidget > QScrollBar::handle:pressed {
+    background-color: {{SCROLL_BAR_HANDLE_PRESSED}};
 }
 
 #m_view > QWidget > QScrollBar::handle:vertical,
 ContentManagerSide QScrollArea > QWidget > QScrollBar::handle:vertical,
 SettingsView > QWidget > QScrollBar::handle:vertical {
-    min-height: 24px;
+    border-left: 2px solid {{SCROLL_BAR_TRACK}};
+    border-right: 2px solid {{SCROLL_BAR_TRACK}};
+    min-height: 30px;
 }
 
 #m_view > QWidget > QScrollBar::handle:horizontal,
 ContentManagerSide QScrollArea > QWidget > QScrollBar::handle:horizontal,
 SettingsView > QWidget > QScrollBar::handle:horizontal {
-    min-width: 24px;
+    border-top: 2px solid {{SCROLL_BAR_TRACK}};
+    border-bottom: 2px solid {{SCROLL_BAR_TRACK}};
+    min-width: 30px;
 }
 
 #m_view > QWidget > QScrollBar::add-line,
-#m_view > QWidget > QScrollBar::sub-line,
 ContentManagerSide QScrollArea > QWidget > QScrollBar::add-line,
-ContentManagerSide QScrollArea > QWidget > QScrollBar::sub-line,
 SettingsView > QWidget > QScrollBar::add-line,
+#m_view > QWidget > QScrollBar::sub-line,
+ContentManagerSide QScrollArea > QWidget > QScrollBar::sub-line,
 SettingsView > QWidget > QScrollBar::sub-line {
     width: 0;
     height: 0;
@@ -660,11 +675,10 @@ SettingsView > QWidget > QScrollBar::sub-line {
 }
 
 #m_view > QWidget > QScrollBar::add-page,
-#m_view > QWidget > QScrollBar::sub-page,
 ContentManagerSide QScrollArea > QWidget > QScrollBar::add-page,
-ContentManagerSide QScrollArea > QWidget > QScrollBar::sub-page,
 SettingsView > QWidget > QScrollBar::add-page,
+#m_view > QWidget > QScrollBar::sub-page,
+ContentManagerSide QScrollArea > QWidget > QScrollBar::sub-page,
 SettingsView > QWidget > QScrollBar::sub-page {
-    background: none;
-}
+    background: {{SCROLL_BAR_TRACK}};
 }
