@@ -26,6 +26,8 @@ protected:
     void verticalScrollbarValueChanged(int value) override;
 
 private:
+    // A book's rows (with its description, if shown), the whole width.
+    QRect bookRect(const QModelIndex &book) const;
     void updateHoveredBook(const QPoint &pos);
 
     QPersistentModelIndex m_hoveredBook;

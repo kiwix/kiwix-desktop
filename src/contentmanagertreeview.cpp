@@ -13,16 +13,29 @@ ContentManagerTreeView::ContentManagerTreeView(QWidget *parent)
     viewport()->setMouseTracking(true);
 }
 
+QRect ContentManagerTreeView::bookRect(const QModelIndex &book) const
+{
+    if (!book.isValid())
+        return QRect();
+    QRect rect = visualRect(book);
+    const QModelIndex description = model()->index(0, 0, book);
+    if (description.isValid() && isExpanded(book))
+        rect |= visualRect(description);
+    // The whole width, so that the branch area is repainted too.
+    return QRect(0, rect.top(), viewport()->width(), rect.height());
+}
+
 void ContentManagerTreeView::updateHoveredBook(const QPoint &pos)
 {
-    // The view only repaints the row under the mouse: repaint all when the
-    // hovered book changes, so that its other row follows.
+    // The view only repaints the row under the mouse: repaint both rows of
+    // the books the mouse left and entered.
     const QModelIndex book = viewport()->rect().contains(pos)
         ? bookIndex(indexAt(pos))
         : QModelIndex();
     if (m_hoveredBook != book) {
+        viewport()->update(bookRect(m_hoveredBook));
         m_hoveredBook = book;
-        viewport()->update();
+        viewport()->update(bookRect(m_hoveredBook));
     }
 }
 
