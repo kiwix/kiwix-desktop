@@ -11,6 +11,11 @@
     #include <kiwix/tools.h>
     #include <windows.h>
 #endif
+#ifdef Q_OS_LINUX
+    constexpr int LINUX_FD_SOFTLIMIT = 1024;
+    constexpr int LINUX_FD_HARDLIMIT = 4096;
+    #include <sys/resource.h>
+#endif
 #if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
   #include <QWebEngineUrlScheme>
 #endif
@@ -43,6 +48,17 @@ int main(int argc, char *argv[])
 	// We notify the user about the implications and ask for confirmation
 	// a little later (see closer to the bottom of this function).
 	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", QByteArray("--no-sandbox"));
+    }
+#endif
+#ifdef Q_OS_LINUX
+    rlimit limits;
+    if(getrlimit(RLIMIT_NOFILE, &limits) != -1)
+    {
+        /* Check for one of the primary causes of 'Too many open files' */
+        if(limits.rlim_cur < LINUX_FD_SOFTLIMIT)
+            qWarning("WARNING: Kiwix expected a minimum file descriptor soft-limit of %d, you have %d, Kiwix might not work properly. Set another user limit with ulimit.", LINUX_FD_SOFTLIMIT, static_cast<int>(limits.rlim_cur));
+        if(limits.rlim_max < LINUX_FD_HARDLIMIT)
+            qWarning("WARNING: Kiwix expected a minimum file descriptor hard-limit of %d, you have %d, Kiwix might not work properly. Set another user limit with ulimit.", LINUX_FD_HARDLIMIT, static_cast<int>(limits.rlim_max));
     }
 #endif
 
