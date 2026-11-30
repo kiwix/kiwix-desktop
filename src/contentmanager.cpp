@@ -85,7 +85,6 @@ ContentManager::ContentManager(Library* library)
     treeView->setColumnWidth(0, 70);
     treeView->setColumnWidth(5, 120);
     // TODO: set width for all columns based on viewport
-    treeView->setAllColumnsShowFocus(true);
 
     setCurrentLanguage(getSettingsManager()->getLanguageList());
     setCurrentCategoryFilter(getSettingsManager()->getCategoryList());
