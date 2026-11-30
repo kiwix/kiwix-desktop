@@ -212,13 +212,19 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
 
 #ifdef ENABLE_LIBTORRENT
     if ( isLibtorrentDownloadId(downloadId) ) {
-        lt::add_torrent_params p = lt::parse_magnet_uri(b.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT));
-        p.save_path = getDirPath(b.getPath());
-        const auto th = m_libtorrentSession.add_torrent(p);
-        th.force_recheck();
-        th.unset_flags(lt::torrent_flags::auto_managed);
-        th.pause();
-        d->torrentHandle = th;
+        try {
+            const auto url = b.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
+            lt::add_torrent_params p = lt::parse_magnet_uri(url);
+            p.save_path = getDirPath(b.getPath());
+            const auto th = m_libtorrentSession.add_torrent(p);
+            th.force_recheck();
+            th.unset_flags(lt::torrent_flags::auto_managed);
+            th.pause();
+            d->torrentHandle = th;
+        } catch ( const std::exception& e ) {
+            std::cerr << "Failed to restore the download of book "
+                      << b.getId() << ": " << e.what() << std::endl;
+        }
     }
 #endif
 
