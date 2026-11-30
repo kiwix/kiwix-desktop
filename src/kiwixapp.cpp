@@ -96,7 +96,6 @@ void KiwixApp::init()
     setWindowIcon(icon);
 
     setApplicationName("Kiwix");
-    setDesktopFileName("org.kiwix.desktop");
     applyTheme(m_settingsManager.getTheme());
 
     createActions();

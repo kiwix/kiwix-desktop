@@ -1,4 +1,5 @@
 #include <QtGlobal>
+#include <QGuiApplication>
 
 #include "kiwixapp.h"
 #include "useragent.h"
@@ -81,7 +82,6 @@ int main(int argc, char *argv[])
 #endif
     QWebEngineUrlScheme::registerScheme(scheme);
 #endif
-
     // Share the desktop User-Agent with libkiwix so that the requests it makes
     // on our behalf (book illustrations, downloads made through a Downloader)
     // are identified as Kiwix Desktop too. This has to happen before the first
@@ -89,6 +89,7 @@ int main(int argc, char *argv[])
     // launched (see kiwix/libkiwix#1364).
     shareUserAgentWithLibkiwix();
 
+    QGuiApplication::setDesktopFileName(QStringLiteral("org.kiwix.desktop"));
     KiwixApp a(argc, argv);
 
     QCommandLineParser parser;
