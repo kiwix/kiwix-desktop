@@ -385,6 +385,9 @@ void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, cons
     if ( ! DownloadManager::downloadingFunctionalityAvailable() )
         throwDownloadUnavailableError();
 
+    if ( book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET).empty() )
+        throwDownloadUnavailableError();
+
     checkThatBookCanBeSaved(book, downloadDirPath);
 }
 

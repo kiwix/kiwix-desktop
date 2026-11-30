@@ -414,7 +414,7 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
     try {
         QMutexLocker locker(&remoteLibraryLocker);
         const kiwix::Book& b = mp_remoteLibrary->getBookById(bookId.toStdString());
-        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT).empty()
+        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET).empty()
              ? BookState::AVAILABLE_ONLINE
              : BookState::METADATA_ONLY;
     } catch (...) {}
