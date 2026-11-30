@@ -1,10 +1,10 @@
 QTreeView::branch:open:has-children {
-    image: url(:/icons/caret-down-solid{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/caret-down-solid.svg");
     padding: 6px;
 }
 
 QTreeView::branch:closed:has-children {
-    image: url(:/icons/caret-right-solid{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/caret-right-solid.svg");
     padding: 7px;
 }
 
@@ -66,7 +66,7 @@ QHeaderView::section {
 }
 
 QHeaderView::down-arrow {
-    image: url(:/icons/caret-down-solid{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/caret-down-solid.svg");
     height: 12px;
     width: 12px;
     padding-bottom: 6px;
@@ -74,7 +74,7 @@ QHeaderView::down-arrow {
 }
 
 QHeaderView::up-arrow {
-    image: url(:/icons/caret-up-solid{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/caret-up-solid.svg");
     height: 12px;
     width: 12px;
     padding-bottom: 6px;

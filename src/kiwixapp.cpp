@@ -10,6 +10,7 @@
 #include <QLibraryInfo>
 #include <QFontDatabase>
 #include <QStyleFactory>
+#include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QAction>
@@ -20,6 +21,7 @@
 #include <QJsonDocument>
 #include <QHash>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QDebug>
 #include <thread>
 #include <QMessageBox>
@@ -682,11 +684,47 @@ bool isDarkThemeInUse()
     return KiwixApp::instance() && KiwixApp::instance()->isDarkTheme();
 }
 
+// The directory of the icons for a theme: the resources themselves, or their
+// copies recoloured with the theme's ICON_COLORS. Style sheets can only load
+// images from files, so the copies are written to a temporary directory,
+// deleted when Kiwix quits.
+QString iconDirectory(const QString &themeName, const QJsonObject &colors)
+{
+    const QString resourceDir = ":/icons";
+    if (colors.isEmpty())
+        return resourceDir;
+    static QTemporaryDir tempDir;
+    const QString dir = tempDir.path() + "/" + themeName;
+    if (!tempDir.isValid() || !QDir().mkpath(dir)) {
+        qWarning() << "Cannot write the icons of the theme" << themeName;
+        return resourceDir;
+    }
+    const QStringList names = QDir(resourceDir).entryList({"*.svg"}, QDir::Files);
+    for (const QString &name : names) {
+        const QString svg = recolorIcon(getFileContent(resourceDir + "/" + name), colors);
+        QFile file(dir + "/" + name);
+        if (!file.open(QIODevice::WriteOnly) || file.write(svg.toUtf8()) < 0)
+            qWarning() << "Cannot write" << file.fileName();
+    }
+    return dir;
+}
+
+QJsonObject loadThemeValuesWithIcons(const QString &themeName)
+{
+    QJsonObject values = loadThemeValues(":/themes/" + themeName + ".json");
+    values.insert("ICON_DIR", iconDirectory(themeName, values.value("ICON_COLORS").toObject()));
+    return values;
+}
+
 const QJsonObject &currentThemeValues()
 {
-    static const QJsonObject lightValues = loadThemeValues(":/themes/light.json");
-    static const QJsonObject darkValues = loadThemeValues(":/themes/dark.json");
-    return isDarkThemeInUse() ? darkValues : lightValues;
+    // Each theme is loaded when it's first used.
+    if (isDarkThemeInUse()) {
+        static const QJsonObject darkValues = loadThemeValuesWithIcons("dark");
+        return darkValues;
+    }
+    static const QJsonObject lightValues = loadThemeValuesWithIcons("light");
+    return lightValues;
 }
 
 }
@@ -731,11 +769,7 @@ QColor themeColor(const QString &name)
 
 QString themeAwareIconPath(const QString &name)
 {
-    const bool dark = KiwixApp::instance() && KiwixApp::instance()->isDarkTheme();
-    const QString lightPath = QStringLiteral(":/icons/") + name + QStringLiteral("-light.svg");
-    if (dark && QFile::exists(lightPath))
-        return lightPath;
-    return QStringLiteral(":/icons/") + name + QStringLiteral(".svg");
+    return currentThemeValues().value("ICON_DIR").toString() + "/" + name + ".svg";
 }
 
 QIcon themeAwareIcon(const QString &name)

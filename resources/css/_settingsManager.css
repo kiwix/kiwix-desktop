@@ -87,7 +87,7 @@ QCheckBox::indicator {
 }
 
 QCheckBox::indicator:checked {
-    image: url(:/icons/check-solid{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/check-solid.svg");
 }
 
 @theme dark {
@@ -105,7 +105,7 @@ QComboBox::drop-down {
 }
 
 QComboBox::down-arrow {
-    image: url(:/icons/drop-down{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/drop-down.svg");
     width: 12px;
     height: 12px;
 }
@@ -132,13 +132,13 @@ QSpinBox::down-button {
 }
 
 QSpinBox::up-arrow {
-    image: url(:/icons/caret-up-solid{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/caret-up-solid.svg");
     width: 8px;
     height: 8px;
 }
 
 QSpinBox::down-arrow {
-    image: url(:/icons/caret-down-solid{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/caret-down-solid.svg");
     width: 8px;
     height: 8px;
 }

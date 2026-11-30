@@ -41,5 +41,10 @@
     "PLACEHOLDER_TEXT": "#9aa0a6",
     "FOCUS_BORDER": "#5b92e5",
     "CHOICE_TEXT": "#f0f2f5",
-    "ICON_SUFFIX": "-light"
+    "ICON_COLORS": {
+        "#000000": "#f0f2f5",
+        "#444444": "#f0f2f5",
+        "#ffffff": "none",
+        "white": "#202124"
+    }
 }

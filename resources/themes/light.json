@@ -41,5 +41,5 @@
     "PLACEHOLDER_TEXT": "#999999",
     "FOCUS_BORDER": "#4e63ad",
     "CHOICE_TEXT": "#666666",
-    "ICON_SUFFIX": ""
+    "ICON_COLORS": {}
 }
