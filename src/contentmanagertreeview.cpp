@@ -87,7 +87,10 @@ void ContentManagerTreeView::focusInEvent(QFocusEvent *event)
     // There's no focus frame: when the keys bring the focus and no book is
     // selected, select the current one (Qt makes the first one current), so
     // that the list shows where the keys start from.
-    if (event->reason() != Qt::MouseFocusReason && selectionModel()
+    const auto reason = event->reason();
+    const bool byKeys = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason
+                     || reason == Qt::ShortcutFocusReason;
+    if (byKeys && selectionModel()
      && !selectionModel()->hasSelection() && currentIndex().isValid()) {
         selectionModel()->select(bookIndex(currentIndex()),
                                  QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
