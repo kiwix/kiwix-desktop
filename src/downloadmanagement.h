@@ -16,8 +16,6 @@
 #include <memory>
 #include <queue>
 
-#include <kiwix/downloader.h>
-
 #include "library.h"
 
 typedef QMap<QString, QVariant> DownloadInfo;
@@ -151,8 +149,6 @@ public: // functions
     explicit DownloadManager(const Library* lib);
     virtual ~DownloadManager();
 
-    bool downloadingFunctionalityAvailable() const;
-
     void startDownloadUpdaterThread();
 
     DownloadInfo getDownloadInfo(QString bookId) const;
@@ -201,12 +197,10 @@ private: // functions
     void resumeDownload(const QString& bookId);
     void updateDownload(QString bookId);
     void cancelDownload(const QString& bookId);
-    std::string startTorrentDownload(const kiwix::Book& book, const std::string& downloadDirPath);
     std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b, const std::string& downloadId);
 
 private: // data
     const Library* const     mp_library;
-    const std::unique_ptr<kiwix::Downloader> mp_downloader;
     Downloads                m_downloads;
     QThread*                 mp_downloadUpdaterThread = nullptr;
     RequestQueue             m_requestQueue;

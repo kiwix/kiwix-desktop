@@ -116,9 +116,7 @@ ContentManager::ContentManager(Library* library)
 
     connect(this, &DownloadManager::error, this, &ContentManager::handleError);
 
-    if ( DownloadManager::downloadingFunctionalityAvailable() ) {
-        startDownloadUpdaterThread();
-    }
+    startDownloadUpdaterThread();
 
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
             this, &ContentManager::asyncUpdateLibraryFromDir);
@@ -556,17 +554,10 @@ void ContentManager::startDownload(QString id)
     kiwix::Book book = getRemoteOrLocalBook(id);
     const auto downloadPath = getSettingsManager()->getDownloadDir();
     // downloadPath may be different from the value used in
-    // downloadBook(). This may happen in the following scenario:
-    //
-    // 1. aria2c is stuck because of having to save to
-    //    slow storage (and the fact that it is a single-threaded
-    //    application). This may result in startDownload() being
-    //    called with significant delay after downloadBook().
-    //
-    // 2. The user changes the download directory after starting
-    //    a download.
-    //
-    // That's why the checkThatBookCanBeDownloaded() check is repeated here.
+    // downloadBook() if the user changes the download directory after
+    // starting a download (startDownload() is executed asynchronously by the
+    // download updater thread). That's why the checkThatBookCanBeDownloaded()
+    // check is repeated here.
 
     std::string downloadId;
     try {

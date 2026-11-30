@@ -5,7 +5,7 @@
 #include "contentmanager.h"
 #include "tabbar.h"
 #include "mainwindow.h"
-#include "kiwix/downloader.h"
+#include <kiwix/server.h>
 #include "kprofile.h"
 #include "settingsmanager.h"
 #include "translation.h"
