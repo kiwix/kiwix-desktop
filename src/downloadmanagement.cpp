@@ -3,9 +3,7 @@
 #include "kiwixapp.h"
 #include "kiwixmessagebox.h"
 
-#if defined(ENABLE_LIBTORRENT)
 #include <libtorrent/magnet_uri.hpp>
-#endif
 
 #include <QStorageInfo>
 #include <QThread>
@@ -17,7 +15,6 @@
 namespace
 {
 
-#if defined(ENABLE_LIBTORRENT)
 const std::string LTPREFIX = "libtorrent:";
 
 std::string toHexString(lt::sha1_hash const& s)
@@ -38,7 +35,6 @@ std::string getDirPath(const std::string& path)
     return f.absoluteDir().path().toStdString();
 }
 
-#endif
 
 QString convertToUnits(double bytes)
 {
@@ -210,7 +206,6 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
 {
     const auto d = std::make_shared<DownloadState>();
 
-#ifdef ENABLE_LIBTORRENT
     if ( isLibtorrentDownloadId(downloadId) ) {
         try {
             const auto url = b.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
@@ -226,7 +221,6 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
                       << b.getId() << ": " << e.what() << std::endl;
         }
     }
-#endif
 
     return d;
 }
@@ -261,7 +255,6 @@ void DownloadManager::updateDownload(QString bookId)
 namespace
 {
 
-#if defined(ENABLE_LIBTORRENT)
 QString torrentStatus2QString(const lt::torrent_status& status)
 {
     if ( status.flags & lt::torrent_flags::paused ) {
@@ -282,7 +275,6 @@ QString torrentStatus2QString(const lt::torrent_status& status)
         return "unknown";
     }
 }
-#endif
 
 QString downloadStatus2QString(kiwix::Download::StatusResult status)
 {
@@ -301,7 +293,6 @@ QString downloadStatus2QString(kiwix::Download::StatusResult status)
 
 DownloadInfo DownloadManager::getDownloadInfo(QString bookId) const
 {
-#if defined(ENABLE_LIBTORRENT)
     const auto ds = getDownloadState(bookId);
     const auto th = ds->torrentHandle;
     if ( th.is_valid() ) {
@@ -315,7 +306,6 @@ DownloadInfo DownloadManager::getDownloadInfo(QString bookId) const
                  { "path"            , QString::fromStdString(filePath)     }
         };
     }
-#endif
 
     const auto d = mp_downloader->getDownload(mp_library->getBookDownloadId(bookId));
     d->updateStatus(true);
@@ -398,7 +388,6 @@ void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, cons
     checkThatBookCanBeSaved(book, downloadDirPath);
 }
 
-#if defined(ENABLE_LIBTORRENT)
 std::string DownloadManager::startTorrentDownload(const kiwix::Book& book, const std::string& downloadDirPath)
 {
     const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
@@ -420,16 +409,13 @@ std::string DownloadManager::startTorrentDownload(const kiwix::Book& book, const
         return "";
     }
 }
-#endif
 
 std::string DownloadManager::startDownload(const kiwix::Book& book, const QString& downloadDirPath)
 {
     std::string downloadId;
-#if defined(ENABLE_LIBTORRENT)
     downloadId = startTorrentDownload(book, downloadDirPath.toStdString());
     if ( !downloadId.empty() )
         return downloadId;
-#endif
 
     const std::string& url = book.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT);
     const QString bookId = QString::fromStdString(book.getId());
@@ -460,7 +446,6 @@ void DownloadManager::addRequest(Action action, QString bookId)
 
 void DownloadManager::pauseDownload(const QString& bookId)
 {
-#if defined(ENABLE_LIBTORRENT)
     const auto ds = getDownloadState(bookId);
     const auto th = ds->torrentHandle;
     if ( th.is_valid() ) {
@@ -468,7 +453,6 @@ void DownloadManager::pauseDownload(const QString& bookId)
         th.pause();
         return;
     }
-#endif
 
     const auto downloadId = mp_library->getBookDownloadId(bookId);
     if ( downloadId.empty() ) {
@@ -496,14 +480,12 @@ void DownloadManager::pauseDownload(const QString& bookId)
 
 void DownloadManager::resumeDownload(const QString& bookId)
 {
-#if defined(ENABLE_LIBTORRENT)
     const auto ds = getDownloadState(bookId);
     const auto th = ds->torrentHandle;
     if ( th.is_valid() ) {
         th.resume();
         return;
     }
-#endif
 
     auto download = mp_downloader->getDownload(mp_library->getBookDownloadId(bookId));
     if (download->getStatus() == kiwix::Download::K_PAUSED) {
@@ -513,7 +495,6 @@ void DownloadManager::resumeDownload(const QString& bookId)
 
 void DownloadManager::cancelDownload(const QString& bookId)
 {
-#if defined(ENABLE_LIBTORRENT)
     const auto ds = getDownloadState(bookId);
     const auto th = ds->torrentHandle;
     if ( th.is_valid() ) {
@@ -521,7 +502,6 @@ void DownloadManager::cancelDownload(const QString& bookId)
         emit downloadCancelled(bookId);
         return;
     }
-#endif
 
     const auto downloadId = mp_library->getBookDownloadId(bookId);
     if ( downloadId.empty() ) {
@@ -547,12 +527,10 @@ void DownloadManager::cancelDownload(const QString& bookId)
 
 void DownloadManager::removeDownload(QString bookId)
 {
-#if defined(ENABLE_LIBTORRENT)
     const auto ds = getDownloadState(bookId);
     const auto th = ds->torrentHandle;
     if ( th.is_valid() ) {
         m_libtorrentSession.remove_torrent(th);
     }
-#endif
     m_downloads.remove(bookId);
 }

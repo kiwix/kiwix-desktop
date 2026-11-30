@@ -9,10 +9,8 @@
 #include <QVariant>
 #include <QWaitCondition>
 
-#if defined(ENABLE_LIBTORRENT)
 #include <libtorrent/torrent_handle.hpp>
 #include <libtorrent/session.hpp>
-#endif
 
 #include <chrono>
 #include <memory>
@@ -82,9 +80,7 @@ public: // types
 
 public: // data
 
-#if defined(ENABLE_LIBTORRENT)
     lt::torrent_handle torrentHandle;
-#endif
     double progress = 0;
     QString completedLength;
 
@@ -205,9 +201,7 @@ private: // functions
     void resumeDownload(const QString& bookId);
     void updateDownload(QString bookId);
     void cancelDownload(const QString& bookId);
-#if defined(ENABLE_LIBTORRENT)
     std::string startTorrentDownload(const kiwix::Book& book, const std::string& downloadDirPath);
-#endif
     std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b, const std::string& downloadId);
 
 private: // data
@@ -216,9 +210,7 @@ private: // data
     Downloads                m_downloads;
     QThread*                 mp_downloadUpdaterThread = nullptr;
     RequestQueue             m_requestQueue;
-#if defined(ENABLE_LIBTORRENT)
     lt::session              m_libtorrentSession;
-#endif
 };
 
 #endif // DOWNLOADMANAGEMENT_H
