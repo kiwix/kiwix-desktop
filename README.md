@@ -30,7 +30,7 @@ The following libraries need to be available:
 * [libzim](https://github.com/openzim/libzim/)
 * [libkiwix](https://github.com/kiwix/libkiwix/)
 * [Qt6](https://www.qt.io/)
-* [aria2](https://aria2.github.io/)
+* [libtorrent](https://libtorrent.org/)
 
 These dependencies may or may not be packaged by your operating
 system. They may also be packaged but only in an older version. The
