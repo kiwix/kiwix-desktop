@@ -42,6 +42,11 @@ bool wasAppStartedFromARemoteDrive()
 
 int main(int argc, char *argv[])
 {
+    qputenv("QT_ACCESSIBILITY", QByteArray("1"));
+#ifdef Q_OS_LINUX
+    qputenv("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", QByteArray("1"));
+#endif
+
 #ifdef Q_OS_WIN
     const bool appWasStartedFromARemoteDrive = wasAppStartedFromARemoteDrive();
     if ( appWasStartedFromARemoteDrive ) {
@@ -62,6 +67,15 @@ int main(int argc, char *argv[])
             qWarning("WARNING: Kiwix expected a minimum file descriptor hard-limit of %d, you have %d, Kiwix might not work properly. Set another user limit with ulimit.", LINUX_FD_HARDLIMIT, static_cast<int>(limits.rlim_max));
     }
 #endif
+
+    QByteArray chromiumFlags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+    if (!chromiumFlags.contains("--force-renderer-accessibility")) {
+        if (!chromiumFlags.isEmpty()) {
+            chromiumFlags.append(' ');
+        }
+        chromiumFlags.append("--force-renderer-accessibility");
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", chromiumFlags);
+    }
 
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
