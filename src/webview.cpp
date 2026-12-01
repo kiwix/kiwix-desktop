@@ -85,6 +85,10 @@ WebView::WebView(QWidget *parent)
 {
     setAccessibleName(gt("article-content"));
     setPage(new WebPage(this));
+    updateBackgroundColor();
+    connect(this, &QWebEngineView::urlChanged, this, &WebView::updateBackgroundColor);
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, &WebView::updateBackgroundColor);
     QObject::connect(this, &QWebEngineView::urlChanged, this, &WebView::onUrlChanged);
     connect(this->page(), &QWebEnginePage::linkHovered, this, [=] (const QString& url) {
         m_linkHovered = url;
@@ -127,6 +131,16 @@ WebView::WebView(QWidget *parent)
 
 WebView::~WebView()
 {}
+
+void WebView::updateBackgroundColor()
+{
+    // A new tab shows nothing but the page background, which is white by
+    // default: give it the colour of the selected tab, so that they join.
+    // Behind a ZIM page keep the default white, which its own style sheet
+    // may rely on.
+    page()->setBackgroundColor(url().isEmpty() ? themeColor("SURFACE")
+                                               : QColor(Qt::white));
+}
 
 bool WebView::isWebActionEnabled(QWebEnginePage::WebAction webAction) const
 {
