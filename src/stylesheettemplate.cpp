@@ -65,3 +65,13 @@ QString renderStyleSheetTemplate(QString styleSheet, const QString &themeName,
                    << unknownName.match(styleSheet).captured();
     return styleSheet;
 }
+
+QString recolorIcon(QString svg, const QJsonObject &colors)
+{
+    for (auto it = colors.begin(); it != colors.end(); ++it) {
+        const QRegularExpression color("(?<![\\w#])" + QRegularExpression::escape(it.key()) + "(?!\\w)",
+                                       QRegularExpression::CaseInsensitiveOption);
+        svg.replace(color, it.value().toString());
+    }
+    return svg;
+}

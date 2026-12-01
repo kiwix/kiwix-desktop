@@ -184,11 +184,16 @@ QString themeAwareStyleSheet(const QString &styleSheetTemplate);
  */
 QColor themeColor(const QString &name);
 /**
- * @brief Returns the Qt resource path of an icon for the effective theme.
+ * @brief Returns the path of an icon for the effective theme.
+ *
+ * Icons are drawn for the light theme. A theme can recolour them with its
+ * ICON_COLORS (see resources/themes and recolorIcon()). The dark theme draws
+ * #000000 and #444444 in its text colour, makes #ffffff fills transparent
+ * and paints "white" fills, which hide parts of an icon, with its window
+ * background. Style sheets use the same icons: url("{{ICON_DIR}}/<name>.svg").
  *
  * @param name  Icon name, without directory or extension (e.g. "close").
- * @return ":/icons/<name>-light.svg" in dark theme if it exists,
- *         ":/icons/<name>.svg" otherwise.
+ * @return ":/icons/<name>.svg", or its recoloured copy.
  */
 QString themeAwareIconPath(const QString &name);
 QIcon themeAwareIcon(const QString &name);

@@ -120,7 +120,7 @@ ZimItemWidget QRadioButton::indicator {
 }
 
 ZimItemWidget QRadioButton::indicator:checked {
-    image: url(:/icons/tick{{ICON_SUFFIX}}.svg);
+    image: url("{{ICON_DIR}}/tick.svg");
 }
 
 TopWidget QToolButton:pressed,
@@ -575,7 +575,7 @@ TextToSpeechBar QComboBox::drop-down {
     padding: 0px 2px;
     margin: 0px;
 
-    image: url(":/icons/drop-down{{ICON_SUFFIX}}.svg");
+    image: url("{{ICON_DIR}}/drop-down.svg");
     background-color: {{SURFACE}};
 }
 
