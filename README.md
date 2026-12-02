@@ -155,8 +155,8 @@ data to the Web engine.
 ZIM pages can use the standard browser camera API through a
 user-consented, origin-specific permission prompt. Camera-only requests
 from `zim:` content are supported; microphone and combined
-audio/video requests are denied. The desktop user agent includes the
-`KiwixCamera/1` token so readers can distinguish this capability from
+audio/video requests are denied. The desktop web view user agent includes
+the `KiwixCamera/1` token so readers can distinguish this capability from
 builds that only support selecting an existing image. Standard
 `<input type="file" accept="image/*">` selection remains handled by Qt
 WebEngine's native file chooser and does not request camera permission.
