@@ -451,5 +451,7 @@ SearchBar::SearchBar(QWidget *parent) :
             &BookmarkButton::update_display);
     connect(KiwixApp::instance()->getContentManager(),
             &ContentManager::booksChanged, &m_multiZimButton,
-            &MultiZimButton::updateDisplay);
+            &MultiZimButton::onBooksChanged);
+    connect(this, &SearchBar::currentTitleChanged, &m_multiZimButton,
+            &MultiZimButton::onCurrentZimChanged);
 }

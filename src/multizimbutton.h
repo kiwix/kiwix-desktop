@@ -31,11 +31,15 @@ public:
 
 public slots:
     void updateDisplay();
+    void onBooksChanged();
+    void onCurrentZimChanged();
     QStringList getZimIds() const;
 
 private:
     QListWidget* mp_buttonList;
     QButtonGroup* mp_radioButtonGroup;
+    QString m_currentZimId;
+    QString m_selectedZimId;
 
     ZimItemWidget* getZimWidget(int row) const;
     void setItemZimWidget(QListWidgetItem* item, const QString& title, const QIcon& icon);
