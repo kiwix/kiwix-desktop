@@ -144,9 +144,16 @@ SearchBarLineEdit::SearchBarLineEdit(QWidget *parent) :
            Key_Return can be pressed during typing, where suggestions no longer
            match the text typed. Hence the suggestionsValid check.
          */
-        const bool suggestionsValid = m_suggestionsAreValidFor == m_searchbarInput;
-        if (!m_suggestionView->currentIndex().isValid() && suggestionsValid)
-            openCompletion(getDefaulSuggestionIndex());
+        const bool suggestionsValid = !m_suggestionsAreValidFor.isEmpty()
+                                      && m_suggestionsAreValidFor == m_searchbarInput;
+        if (!m_suggestionView->currentIndex().isValid()) {
+            if (suggestionsValid) {
+                openCompletion(getDefaulSuggestionIndex());
+            } else if (!mp_typingTimer->isActive() && !m_suggestionRequestPending
+                       && !m_searchbarInput.isEmpty() && this->text() == m_searchbarInput) {
+                updateCompletion();
+            }
+        }
     });
 
     auto app = KiwixApp::instance();
@@ -187,6 +194,23 @@ void SearchBarLineEdit::clearSuggestions()
 {
     m_suggestionModel.resetSuggestions();
     m_moreSuggestionsAreAvailable = false;
+    m_aboutToScrollPastEnd = false;
+}
+
+void SearchBarLineEdit::onSelectedZimChanged()
+{
+    const bool shouldRefresh = m_suggestionView->isVisible()
+        || (this->hasFocus() && (mp_typingTimer->isActive() || m_suggestionRequestPending));
+    mp_typingTimer->stop();
+    m_token++;
+    m_suggestionRequestPending = false;
+    m_suggestionsAreValidFor.clear();
+    clearSuggestions();
+    if (shouldRefresh) {
+        updateCompletion();
+    } else {
+        hideSuggestions();
+    }
 }
 
 void SearchBarLineEdit::on_currentTitleChanged(const QString& title)
@@ -240,13 +264,15 @@ void SearchBarLineEdit::focusOutEvent(QFocusEvent* event)
 void SearchBarLineEdit::updateCompletion()
 {
     mp_typingTimer->stop();
+    m_token++;
+    m_suggestionRequestPending = false;
+    m_suggestionsAreValidFor.clear();
     clearSuggestions();
     const auto& multiZim = KiwixApp::instance()->getSearchBar().getMultiZimButton();
     if (multiZim.getZimIds().isEmpty() || m_searchbarInput.isEmpty()) {
         hideSuggestions();
         return;
     }
-    m_token++;
     fetchSuggestions(&SearchBarLineEdit::onInitialSuggestions);
 }
 
@@ -349,15 +375,21 @@ void SearchBarLineEdit::onAdditionalSuggestions(int start)
 
 void SearchBarLineEdit::fetchSuggestions(NewSuggestionHandlerFuncPtr callback)
 {
+    const auto zimIds = KiwixApp::instance()->getSearchBar().getMultiZimButton().getZimIds();
+    if (zimIds.isEmpty()) {
+        return;
+    }
     const int start = m_suggestionModel.countOfRegularSuggestions();
     const auto searchText = m_searchbarInput;
-    const auto suggestionWorker = new SuggestionListWorker(searchText, m_token, start, this);
+    m_suggestionRequestPending = true;
+    const auto suggestionWorker = new SuggestionListWorker(zimIds, searchText, m_token, start, this);
     connect(suggestionWorker, &SuggestionListWorker::searchFinished, this,
             [=] (const QList<SuggestionData>& suggestionList, int token) {
                 if (token != m_token) {
                     return;
                 }
 
+                m_suggestionRequestPending = false;
                 m_suggestionModel.append(suggestionList);
                 m_suggestionsAreValidFor = searchText;
                 const int listSize = suggestionList.size();
@@ -449,6 +481,8 @@ SearchBar::SearchBar(QWidget *parent) :
             &SearchBarLineEdit::on_currentTitleChanged);
     connect(this, &SearchBar::currentTitleChanged, &m_bookmarkButton,
             &BookmarkButton::update_display);
+    connect(&m_multiZimButton, &MultiZimButton::selectedZimChanged, &m_searchBarLineEdit,
+            &SearchBarLineEdit::onSelectedZimChanged);
     connect(KiwixApp::instance()->getContentManager(),
             &ContentManager::booksChanged, &m_multiZimButton,
             &MultiZimButton::onBooksChanged);

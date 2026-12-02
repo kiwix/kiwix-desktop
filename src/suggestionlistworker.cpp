@@ -2,8 +2,9 @@
 #include "kiwixapp.h"
 #include <zim/suggestion.h>
 
-SuggestionListWorker::SuggestionListWorker(const QString& text, int token, int start, QObject *parent)
+SuggestionListWorker::SuggestionListWorker(const QStringList& zimIds, const QString& text, int token, int start, QObject *parent)
 : QThread(parent),
+  m_zimIds(zimIds),
   m_text(text),
   m_token(token),
   m_start(start)
@@ -14,11 +15,15 @@ void SuggestionListWorker::run()
 {
     QList<SuggestionData> suggestionList;
 
+    if (m_zimIds.isEmpty()) {
+        emit(searchFinished(suggestionList, m_token));
+        return;
+    }
+
     const auto app = KiwixApp::instance();
-    const auto selectedIdList = app->getSearchBar().getMultiZimButton().getZimIds();
-    
+
     /* TODO: re-implement this after introducing the actual Multi-Zim. */
-    const auto currentZimId = selectedIdList[0];
+    const auto currentZimId = m_zimIds[0];
     try {
         const auto archive = app->getLibrary()->getArchive(currentZimId);
         QUrl url;
