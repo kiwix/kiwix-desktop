@@ -3,12 +3,9 @@
 #include "ui_texttospeechbar.h"
 
 TextToSpeechBar::TextToSpeechBar(QWidget *parent)
-    : QFrame(parent), ui(new Ui::TextToSpeechBar)
+    : QFrame(parent), ui(new Ui::TextToSpeechBar), m_speech(nullptr)
 {
     ui->setupUi(this);
-
-    connect(&m_speech, &QTextToSpeech::stateChanged, this,
-            &TextToSpeechBar::onStateChanged);
 
     ui->stopButton->setText(gt("stop"));
     ui->stopButton->setDisabled(true);
@@ -30,8 +27,6 @@ TextToSpeechBar::TextToSpeechBar(QWidget *parent)
 
     setupSpeedOptionsComboBox();
     setupVoiceComboBox();
-    setupLanguageComboBox();
-    languageSelected(ui->langComboBox->currentIndex());
     connect(app->getAction(KiwixApp::ToggleTTSLanguageAction), &QAction::triggered,
             this, &TextToSpeechBar::toggleLanguage);
     connect(app->getAction(KiwixApp::ToggleTTSVoiceAction), &QAction::triggered,
@@ -60,19 +55,45 @@ void TextToSpeechBar::decreaseSpeed()
     }
 }
 
+void TextToSpeechBar::initSpeechEngine()
+{
+    if (m_speech)
+        return;
+
+    /* Creating a QTextToSpeech opens a connection to the platform speech
+       service (speech-dispatcher on Linux). Defer it until the user actually
+       uses the TTS feature so that simply starting Kiwix or browsing an
+       article does not trigger speech-dispatcher (see issue #1370). */
+    m_speech = new QTextToSpeech(this);
+    connect(m_speech, &QTextToSpeech::stateChanged, this,
+            &TextToSpeechBar::onStateChanged);
+
+    setupLanguageComboBox();
+    languageSelected(ui->langComboBox->currentIndex());
+    /* Apply the locale requested through setLocale() before the engine
+       existed (e.g. the language of the currently opened article). */
+    setLocale(m_locale);
+}
+
 void TextToSpeechBar::speak(const QString &text)
 {
     m_text = text;
-    m_speech.say(m_text);
+    initSpeechEngine();
+    m_speech->say(m_text);
 }
 
 void TextToSpeechBar::stop()
 {
-    m_speech.stop();
+    if (m_speech)
+        m_speech->stop();
 }
 
 void TextToSpeechBar::setLocale(const QLocale& locale)
 {
+    m_locale = locale;
+    if (!m_speech)
+        return;
+
     for (int i = 0; i < ui->langComboBox->count(); i++)
     {
         if (ui->langComboBox->itemData(i).toLocale().language() == locale.language())
@@ -101,7 +122,7 @@ void TextToSpeechBar::setupLanguageComboBox()
     ui->langComboBox->setLineEdit(new ComboBoxLineEdit(ui->langComboBox));
 
     QLocale current = QLocale::system();
-    for (const auto& locale : m_speech.availableLocales())
+    for (const auto& locale : m_speech->availableLocales())
     {
         const QString name(QString("%1 (%2)")
                         .arg(QLocale::languageToString(locale.language()))
@@ -129,7 +150,7 @@ void TextToSpeechBar::resetVoiceComboBox()
     disconnect(ui->voiceComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &TextToSpeechBar::voiceSelected);
     ui->voiceComboBox->clear();
 
-    m_voices = m_speech.availableVoices();
+    m_voices = m_speech->availableVoices();
     if ( m_voices.isEmpty() )
 	    return;
 
@@ -149,7 +170,7 @@ void TextToSpeechBar::resetVoiceComboBox()
 
 void TextToSpeechBar::resetSpeedComboBox()
 {
-    double savedSpeed = KiwixApp::instance()->getSavedTtsSpeed(m_speech.locale().name());
+    double savedSpeed = KiwixApp::instance()->getSavedTtsSpeed(m_speech->locale().name());
     int index = (savedSpeed - 0.25) * 4;
     ui->speedComboBox->setCurrentIndex(index);
 }
@@ -157,8 +178,8 @@ void TextToSpeechBar::resetSpeedComboBox()
 int TextToSpeechBar::getVoiceIndex()
 {
     int voiceIndex = 0;
-    const QVoice currentVoice = m_speech.voice();
-    const QString savedVoiceName = KiwixApp::instance()->getSavedVoiceName(m_speech.locale().name());
+    const QVoice currentVoice = m_speech->voice();
+    const QString savedVoiceName = KiwixApp::instance()->getSavedVoiceName(m_speech->locale().name());
 
     /* We either stay with default voices or matches with the saved voice. */
     for (int i = 0; i < ui->voiceComboBox->count(); i++)
@@ -182,7 +203,7 @@ void TextToSpeechBar::speechClose()
         return;
 
     current->setFocus();
-    m_speech.stop();
+    stop();
     close();
 }
 
@@ -198,6 +219,7 @@ void TextToSpeechBar::toggleVoice()
     if (!zimView || zimView->getTextToSpeechBar() != this)
         return;
 
+    initSpeechEngine();
     if (isHidden())
         speechShow();
 
@@ -210,6 +232,7 @@ void TextToSpeechBar::toggleLanguage()
     if (!zimView || zimView->getTextToSpeechBar() != this)
         return;
 
+    initSpeechEngine();
     if (isHidden())
         speechShow();
 
@@ -219,7 +242,7 @@ void TextToSpeechBar::toggleLanguage()
 void TextToSpeechBar::languageSelected(int index)
 {
     const QLocale locale = ui->langComboBox->itemData(index).toLocale();
-    m_speech.setLocale(locale);
+    m_speech->setLocale(locale);
     resetVoiceComboBox();
     resetSpeedComboBox();
 }
@@ -230,8 +253,8 @@ void TextToSpeechBar::voiceSelected(int index)
     const auto currentLang = ui->langComboBox->currentData().toLocale().name();
     KiwixApp::instance()->saveVoiceName(currentLang, voice.name());
 
-    m_speech.setVoice(voice);
-    if (m_speech.state() == QTextToSpeech::Speaking)
+    m_speech->setVoice(voice);
+    if (m_speech->state() == QTextToSpeech::Speaking)
         speak(m_text);
 }
 
@@ -253,19 +276,22 @@ void TextToSpeechBar::onStateChanged(QTextToSpeech::State state)
 
 void TextToSpeechBar::onSpeedChanged(int index)
 {
+    if (!m_speech)
+        return;
+
     QString speedText = ui->speedComboBox->itemText(index);
     double speed = speedText.toDouble();
-    m_speech.setRate(speed - 1);  // range:-1,1
+    m_speech->setRate(speed - 1);  // range:-1,1
 
     // Save tts speed for current lang
     const auto currentLang = ui->langComboBox->currentData().toLocale().name();
     KiwixApp::instance()->saveTtsSpeed(currentLang, speed);
 
     // Restarting the speech with new speed set above
-    if (m_speech.state() == QTextToSpeech::Speaking)
+    if (m_speech->state() == QTextToSpeech::Speaking)
     {
-        m_speech.stop();
-        m_speech.say(m_text);
+        m_speech->stop();
+        m_speech->say(m_text);
     }
 }
 
