@@ -36,9 +36,12 @@ public slots:
 private:
     QListWidget* mp_buttonList;
     QButtonGroup* mp_radioButtonGroup;
+    bool m_updatingSelection;
 
     ZimItemWidget* getZimWidget(int row) const;
     void setItemZimWidget(QListWidgetItem* item, const QString& title, const QIcon& icon);
+    void restoreSearchZimSelection();
+    void saveSearchZimSelection() const;
 };
 
 #endif // MULTIZIMBUTTON_H
