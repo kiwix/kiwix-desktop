@@ -44,7 +44,7 @@ QString convertToUnits(double bytes)
 {
     QStringList units = {"bytes", "KB", "MB", "GB", "TB", "PB", "EB"};
     int unitIndex = 0;
-    while (bytes >= 1024 && unitIndex < units.size()) {
+    while (bytes >= 1024 && unitIndex < units.size() - 1) {
         bytes /= 1024;
         unitIndex++;
     }
@@ -76,7 +76,8 @@ bool DownloadState::isLateUpdateInfo(const DownloadInfo& info) const
 void DownloadState::update(const DownloadInfo& info)
 {
     const auto completedBytes = info["completedLength"].toDouble();
-    const double percentage = completedBytes / info["totalLength"].toDouble();
+    const auto totalBytes = info["totalLength"].toDouble();
+    const double percentage = totalBytes > 0.0 ? (completedBytes / totalBytes) : 0.0;
 
     progress = QString::number(100 * percentage, 'g', 3).toDouble();
     completedLength = convertToUnits(completedBytes);
