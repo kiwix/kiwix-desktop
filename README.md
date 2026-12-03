@@ -48,6 +48,12 @@ sudo apt install qt6-base-dev qt6-base-dev-tools qt6-webengine-dev
      libqt6webenginecore6-bin libqt6svg6
 ```
 
+Install needed packages (on openSUSE):
+
+```bash
+sudo zypper install qt6-base-devel qt6-webenginewidgets-devel
+```
+
 Compilation
 -----------
 
