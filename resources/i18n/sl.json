@@ -113,6 +113,8 @@
 	"yes": "da",
 	"no": "ne",
 	"ok": "v redu",
+	"camera-permission-title": "Dostop do kamere",
+	"camera-permission-text": "Ali dovolite temu ZIM-u dostop do kamere?\n\nIzvor: %1\n\nPotreben je samo dostop do kamere; dostop do mikrofona ni omogočen.",
 	"no-filter": "brez filtra",
 	"open-link-in-web-browser": "Odpri povezavo v spletnem brskalniku",
 	"copy-link": "Kopiraj povezavo",
