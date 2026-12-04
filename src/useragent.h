@@ -10,10 +10,8 @@
 QString kiwixUserAgent();
 
 // Hands kiwixUserAgent() over to libkiwix (kiwix::setUserAgent()) so that the
-// requests libkiwix makes on our behalf are identified as Kiwix Desktop too:
-// book illustrations downloaded with curl, and downloads made through a
-// kiwix::Downloader. Must be called before the first Downloader is created,
-// because aria2c receives the User-Agent when it is launched.
+// requests libkiwix makes on our behalf (e.g. book illustrations downloaded
+// with curl) are identified as Kiwix Desktop too.
 void shareUserAgentWithLibkiwix();
 
 #endif // USERAGENT_H

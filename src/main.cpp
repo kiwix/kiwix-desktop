@@ -99,10 +99,8 @@ int main(int argc, char *argv[])
     QWebEngineUrlScheme::registerScheme(scheme);
 #endif
     // Share the desktop User-Agent with libkiwix so that the requests it makes
-    // on our behalf (book illustrations, downloads made through a Downloader)
-    // are identified as Kiwix Desktop too. This has to happen before the first
-    // Downloader is created, because aria2c receives the User-Agent when it is
-    // launched (see kiwix/libkiwix#1364).
+    // on our behalf (e.g. book illustrations) are identified as Kiwix Desktop
+    // too.
     shareUserAgentWithLibkiwix();
 
     QGuiApplication::setDesktopFileName(QStringLiteral("org.kiwix.desktop"));
