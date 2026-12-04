@@ -50,8 +50,8 @@ LocalKiwixServer::LocalKiwixServer(QWidget *parent) :
     interfaces.push_front(QString(gt("ipv6")));
     interfaces.push_front(QString(gt("ipv4")));
     interfaces.push_front(QString(gt("all_ips")));
-    for (const auto &interface : interfaces) {
-        ui->IpChooser->addItem(interface);
+    for (const auto &ifc : interfaces) {
+        ui->IpChooser->addItem(ifc);
     }
     QString ipAddress = KiwixApp::instance()->getSettingsManager()->getKiwixServerIpAddress();
     if (ipAddress == "0.0.0.0") ipAddress = "ipv4";
