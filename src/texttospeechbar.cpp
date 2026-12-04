@@ -41,6 +41,12 @@ TextToSpeechBar::TextToSpeechBar(QWidget *parent)
 
 void TextToSpeechBar::increaseSpeed()
 {
+    const auto zimView = KiwixApp::instance()->getTabWidget()->currentZimView();
+    if (!zimView || zimView->getTextToSpeechBar() != this)
+        return;
+
+    initSpeechEngine();
+
     int currentIndex = ui->speedComboBox->currentIndex();
     if (currentIndex < ui->speedComboBox->count() - 1) {
         ui->speedComboBox->setCurrentIndex(currentIndex + 1);
@@ -49,6 +55,12 @@ void TextToSpeechBar::increaseSpeed()
 
 void TextToSpeechBar::decreaseSpeed()
 {
+    const auto zimView = KiwixApp::instance()->getTabWidget()->currentZimView();
+    if (!zimView || zimView->getTextToSpeechBar() != this)
+        return;
+
+    initSpeechEngine();
+
     int currentIndex = ui->speedComboBox->currentIndex();
     if (currentIndex > 0) {
         ui->speedComboBox->setCurrentIndex(currentIndex - 1);
