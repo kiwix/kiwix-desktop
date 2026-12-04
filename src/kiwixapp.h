@@ -18,6 +18,7 @@
 #include <QMessageBox>
 #include <QTranslator>
 #include <kiwix/name_mapper.h>
+#include <kiwix/server.h>
 
 #include <mutex>
 #include <iostream>
@@ -88,7 +89,7 @@ public:
 
     void showMessage(const QString& message, const QString& title, const enum QMessageBox::Icon& icon);
 
-    KProfile* getProfile() { return &m_profile; }
+    KProfile* getProfile() { return mp_profile.get(); }
     Library* getLibrary() { return &m_library; }
     MainWindow* getMainWindow() { return mp_mainWindow; }
     ContentManager* getContentManager() { return mp_manager; }
@@ -142,7 +143,7 @@ protected:
 private:
     QTranslator m_qtTranslator, m_appTranslator;
     SettingsManager m_settingsManager;
-    KProfile m_profile;
+    std::unique_ptr<KProfile> mp_profile;
     QString m_libraryDirectory;
     Library m_library;
     ContentManager* mp_manager;
