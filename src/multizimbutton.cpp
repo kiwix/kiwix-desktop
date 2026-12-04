@@ -10,10 +10,18 @@
 
 QString getElidedText(const QFont& font, int length, const QString& text);
 
+namespace
+{
+
+const char SEARCH_ZIM_IDS_KEY[] = "search/zimIds";
+
+} // unnamed namespace
+
 MultiZimButton::MultiZimButton(QWidget *parent) :
     QToolButton(parent), 
     mp_buttonList(new QListWidget),
-    mp_radioButtonGroup(new QButtonGroup(this))
+    mp_radioButtonGroup(new QButtonGroup(this)),
+    m_updatingSelection(false)
 {
     setMenu(new QMenu(this));
     setPopupMode(QToolButton::InstantPopup);
@@ -87,7 +95,16 @@ void MultiZimButton::updateDisplay()
     setDisabled(mp_buttonList->model()->rowCount() == 0);
 
     mp_buttonList->scrollToTop();
+
+    /* The list is rebuilt on every refresh, so the checked state of the radio
+       buttons cannot be preserved by the widgets themselves. Restore the
+       selection persisted in the settings instead of always falling back to
+       the first entry. m_updatingSelection prevents the programmatic
+       (un)checking below from being saved back as a new selection. */
+    m_updatingSelection = true;
     mp_buttonList->setCurrentRow(0);
+    restoreSearchZimSelection();
+    m_updatingSelection = false;
 
     /* We set a maximum display height for list. Respect padding. */
     const int listHeight = itemHeight * std::min(7, mp_buttonList->count());
@@ -118,7 +135,47 @@ void MultiZimButton::setItemZimWidget(QListWidgetItem *item,
 {
     const auto zimWidget = new ZimItemWidget(title, icon);
     mp_radioButtonGroup->addButton(zimWidget->getRadioButton());
+    connect(zimWidget->getRadioButton(), &QRadioButton::toggled, this,
+            [this](bool checked) {
+                if (checked && !m_updatingSelection)
+                    saveSearchZimSelection();
+            });
     mp_buttonList->setItemWidget(item, zimWidget);
+}
+
+void MultiZimButton::restoreSearchZimSelection()
+{
+    const auto settingsManager = KiwixApp::instance()->getSettingsManager();
+    const auto savedZimIds = settingsManager
+                                 ->getSettings(SEARCH_ZIM_IDS_KEY)
+                                 .toStringList();
+
+    bool restored = false;
+    for (int row = 0; row < mp_buttonList->count(); row++)
+    {
+        const auto bookId = mp_buttonList->item(row)->data(Qt::UserRole).toString();
+        if (savedZimIds.contains(bookId))
+        {
+            if (const auto widget = getZimWidget(row))
+                widget->getRadioButton()->setChecked(true);
+            restored = true;
+        }
+    }
+
+    /* When nothing valid was restored, keep the previous default behaviour:
+       the first entry (the ZIM of the currently opened article, or the first
+       one in alphabetical order when no article is opened). */
+    if (!restored && mp_buttonList->count() > 0)
+    {
+        if (const auto widget = getZimWidget(0))
+            widget->getRadioButton()->setChecked(true);
+    }
+}
+
+void MultiZimButton::saveSearchZimSelection() const
+{
+    KiwixApp::instance()->getSettingsManager()
+        ->setSettings(SEARCH_ZIM_IDS_KEY, getZimIds());
 }
 
 ZimItemWidget::ZimItemWidget(QString text, QIcon icon, QWidget *parent) :
