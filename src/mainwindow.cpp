@@ -76,6 +76,9 @@ MainWindow::MainWindow(QWidget *parent) :
 
     connect(mp_ui->tabBar, &TabBar::currentTitleChanged,
             &(mp_ui->mainToolBar->getSearchBar()), &SearchBar::currentTitleChanged);
+    connect(mp_ui->tabBar, &TabBar::currentZimIdChanged,
+            &(mp_ui->mainToolBar->getSearchBar().getMultiZimButton()),
+            &MultiZimButton::onCurrentZimChanged);
     // This signal emited more often than the history really updated
     // but for now we have no better signal for it.
     connect(mp_ui->tabBar, &TabBar::currentTitleChanged,

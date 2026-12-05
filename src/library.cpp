@@ -79,6 +79,28 @@ std::shared_ptr<zim::Searcher> Library::getSearcher(const QString &zimId)
     return mp_library->getSearcherById(zimId.toStdString());
 }
 
+std::shared_ptr<Library::CachedSuggestionSearcher> Library::getSuggestionSearcher(const QString &zimId)
+{
+    {
+        QMutexLocker locker(&m_suggestionSearchersMutex);
+        auto it = m_suggestionSearchers.find(zimId);
+        if (it != m_suggestionSearchers.end()) {
+            return it.value();
+        }
+    }
+
+    const auto archive = getArchive(zimId);
+    auto entry = std::make_shared<CachedSuggestionSearcher>(*archive);
+
+    QMutexLocker locker(&m_suggestionSearchersMutex);
+    auto it = m_suggestionSearchers.find(zimId);
+    if (it != m_suggestionSearchers.end()) {
+        return it.value();
+    }
+    m_suggestionSearchers.insert(zimId, entry);
+    return entry;
+}
+
 QIcon Library::getBookIcon(const QString &zimId)
 {
     static QIcon defaultIcon = QIcon(":/icons/placeholder-icon.png");
@@ -123,6 +145,10 @@ void Library::addBookToLibrary(kiwix::Book &book)
 }
 
 void Library::removeBookFromLibraryById(const QString& id) {
+    {
+        QMutexLocker locker(&m_suggestionSearchersMutex);
+        m_suggestionSearchers.remove(id);
+    }
     mp_library->removeBookById(id.toStdString());
     setBookDownloadId(id, "");
 }
