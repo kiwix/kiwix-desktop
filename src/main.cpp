@@ -108,16 +108,32 @@ int main(int argc, char *argv[])
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("The Kiwix Desktop is a viewer/manager of ZIM files for GNU/Linux and Microsoft Windows OSes."));
-    parser.addHelpOption();
+    const QCommandLineOption helpOption = parser.addHelpOption();
     parser.addPositionalArgument("zimfile", "The zim file");
 
     // Set version string
     std::ostringstream versions;
     a.printVersions(versions);
     a.setApplicationVersion(QString::fromStdString(versions.str()));
-    parser.addVersionOption();
+    const QCommandLineOption versionOption = parser.addVersionOption();
 
-    parser.process(a);
+    if (!parser.parse(a.arguments())) {
+        std::cerr << qPrintable(parser.errorText()) << "\n\n" << qPrintable(parser.helpText());
+        return 1;
+    }
+    if (parser.isSet(versionOption)) {
+        std::cout << qPrintable(a.applicationName()) << " " << qPrintable(a.applicationVersion()) << "\n";
+        return 0;
+    }
+    if (parser.isSet(helpOption)) {
+        std::cout << qPrintable(parser.helpText());
+        return 0;
+    }
+#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+    if (parser.isSet("help-all")) {
+        parser.process(a);
+    }
+#endif
     auto positionalArguments = parser.positionalArguments();
     if (a.isRunning()) {
         for (QString zimfile : positionalArguments) {
