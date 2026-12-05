@@ -22,12 +22,6 @@
 #include "contentmanagerheader.h"
 #include <QDesktopServices>
 
-#ifndef QT_NO_DEBUG
-#define DBGOUT(X) qDebug().nospace() << "DBG: " << X
-#else
-#define DBGOUT(X)
-#endif
-
 namespace
 {
 
@@ -609,7 +603,7 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
     const std::string fileGlob = kiwix::getLastPathElement(bookPath) + "*";
 
     if ( fileGlob == "*" ) {
-        std::cerr << MSG_FOR_PREVENTED_RMSTAR_OPERATION << std::endl;
+        logger->error("%s\n", MSG_FOR_PREVENTED_RMSTAR_OPERATION);
         return;
     }
 
@@ -883,14 +877,13 @@ void ContentManager::handleDisappearedZimFiles(const QString& dirPath, const QSt
     for (const auto& file : fileNames) {
         const auto bookPath = QDir::toNativeSeparators(dirPath + "/" + file);
         try {
-            DBGOUT("directory monitoring: file disappeared: " << bookPath);
+            logger->debug("Directory monitoring: file disappeared: %s", qPrintable(bookPath));
             const auto book = kiwixLib->getBookByPath(bookPath.toStdString());
             if ( handleDisappearedBook(QString::fromStdString(book.getId())) ) {
                 zimsInDir.remove(file);
             }
         } catch (const std::exception& err) {
-            DBGOUT("directory monitoring: "
-                   "error while dropping the disappeared book: " << err.what());
+            logger->debug("Directory monitoring: error while dropping the disappeared book: %s", err.what());
             // the book was removed by the user via the UI
             zimsInDir.remove(file);
         }
@@ -910,8 +903,6 @@ size_t ContentManager::handleNewZimFiles(const QString& dirPath, const QStringSe
 namespace
 {
 
-#ifndef QT_NO_DEBUG
-
 // indexed by MonitoredZimFileInfo::ZimFileStatus enum
 const char* monitoredDirZimFileHandlingMsgs[] = {
     "",
@@ -923,15 +914,14 @@ const char* monitoredDirZimFileHandlingMsgs[] = {
     "bad zim file was updated but a deferred request to check it is pending"
 };
 
-#endif
 
 } // unnamed namespace
 
 bool ContentManager::handleZimFileInMonitoredDirLogged(QString dir, QString fileName)
 {
-    DBGOUT("ContentManager::handleZimFileInMonitoredDir(" << dir << ", " << fileName << ")");
+    logger->debug("ContentManager::handleZimFileInMonitoredDir($s, %s)", qPrintable(dir), qPrintable(fileName));
     const int status = handleZimFileInMonitoredDir(dir, fileName);
-    DBGOUT("\t" << monitoredDirZimFileHandlingMsgs[status]);
+    logger->debug("\t %s", monitoredDirZimFileHandlingMsgs[status]);
     return status == MonitoredZimFileInfo::ADDED_TO_THE_LIBRARY;
 }
 
@@ -1034,7 +1024,7 @@ void ContentManager::updateLibraryFromDir(QString dirPath)
 void ContentManager::handleZimFileInMonitoredDirDeferred(QString dir, QString fileName)
 {
     QMutexLocker locker(&m_updateFromDirMutex);
-    DBGOUT("ContentManager::handleZimFileInMonitoredDirDeferred(" << dir << ", " << fileName << ")");
+    logger->debug("ContentManager::handleZimFileInMonitoredDirDeferred(%s, %s)", qPrintable(dir), qPrintable(fileName));
     m_knownZimsInDir[dir][fileName].status = MonitoredZimFileInfo::PROCESS_NOW;
     if ( handleZimFileInMonitoredDirLogged(dir, fileName) ) {
         mp_library->save();

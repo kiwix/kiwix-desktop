@@ -25,6 +25,7 @@
 #include <QDebug>
 #include <thread>
 #include <QMessageBox>
+#include <stdlib.h>
 #if defined(Q_OS_WIN)
 #include <QWindow>
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
@@ -56,10 +57,31 @@ KiwixApp::KiwixApp(int& argc, char *argv[])
       mp_server(nullptr),
       mp_session(nullptr)
 {
+    /* Configure application logger */
+    Log::Level log_level = Log::Level::NONE;
+    char *logfile = NULL;
+    
+    for(int i = 0; i < argc; i++)
+    {
+        char *arg = argv[i];
+
+        if(strcmp(arg, "--log-level") == 0)
+        {
+            int level = std::atoi(argv[i + 1]);
+            if(level > Log::Level::NONE && level <= Log::Level::CRITICAL)
+                log_level = static_cast<Log::Level>(level);
+        }
+
+        if(strcmp(arg, "--logfile") == 0)
+            logfile = argv[i + 1];
+    };
+
+    logger = new Log(log_level, logfile);
 }
 
 void KiwixApp::init()
 {
+    logger->info("Initialising kiwix");
     m_libraryDirectory = getDataDirectory();
     m_library.load(m_libraryDirectory);
     mp_nameMapper = std::make_shared<kiwix::UpdatableNameMapper>(m_library.getKiwixLibrary(), false);
@@ -151,6 +173,7 @@ KiwixApp::~KiwixApp()
     if (mp_mainWindow) {
         delete mp_mainWindow;
     }
+    delete logger;
 }
 
 void KiwixApp::newTab()
@@ -632,7 +655,7 @@ QString getFileContent(QString filePath)
 {
     QFile file(filePath);
     if (!(file.open(QFile::ReadOnly))) {
-      qWarning("Error opening %s", qPrintable(filePath));
+      logger->warn("Error opening %s", qPrintable(filePath));
       return QString();
     }
     QString content= QString(file.readAll());
@@ -671,7 +694,7 @@ QJsonObject loadThemeValues(const QString &path)
     QJsonParseError error;
     const auto doc = QJsonDocument::fromJson(getFileContent(path).toUtf8(), &error);
     if (!doc.isObject())
-        qWarning() << "Invalid theme file" << path << error.errorString();
+        logger->warn("Invalid theme file %s %s", qPrintable(path), qPrintable(error.errorString()));
     QJsonObject values = doc.object();
     const QJsonObject sizes = cssConstantValues();
     for (auto it = sizes.begin(); it != sizes.end(); ++it)
@@ -762,7 +785,7 @@ QColor themeColor(const QString &name)
     static QSet<QString> reported; // GUI thread only
     if (!reported.contains(name)) {
         reported.insert(name);
-        qWarning() << "No colour" << name << "in the theme";
+        logger->warn("No colour %s in the theme", qPrintable(name));
     }
     return QColor();
 }
