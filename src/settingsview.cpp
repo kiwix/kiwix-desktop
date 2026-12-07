@@ -8,6 +8,7 @@
 #include <QToolTip>
 #include <QScrollArea>
 #include <QSignalBlocker>
+#include <QListWidget>
 
 namespace 
 {
@@ -55,6 +56,11 @@ SettingsView::SettingsView(QWidget *parent)
     connect(ui->resetButton, &QPushButton::clicked, this, &SettingsView::resetDownloadDir);
     connect(ui->monitorBrowse, &QPushButton::clicked, this, &SettingsView::browseMonitorDir);
     connect(ui->monitorClear, &QPushButton::clicked, this, &SettingsView::clearMonitorDir);
+    connect(ui->addCatalogFeed, &QPushButton::clicked, this, &SettingsView::addCatalogFeed);
+    connect(ui->removeCatalogFeed, &QPushButton::clicked, this, &SettingsView::removeCatalogFeed);
+    connect(ui->catalogFeedsList, &QListWidget::itemSelectionChanged, this, [this]() {
+        ui->removeCatalogFeed->setEnabled(!ui->catalogFeedsList->selectedItems().isEmpty());
+    });
     connect(settingsMgr, &SettingsManager::downloadDirChanged, this, &SettingsView::onDownloadDirChanged);
     connect(settingsMgr, &SettingsManager::monitorDirChanged, this, &SettingsView::onMonitorDirChanged);
     connect(settingsMgr, &SettingsManager::zoomChanged, this, &SettingsView::onZoomChanged);
@@ -63,6 +69,7 @@ SettingsView::SettingsView(QWidget *parent)
     connect(settingsMgr, &SettingsManager::themeChanged, this, [this](SettingsManager::Theme theme) {
         this->onThemeChanged(static_cast<int>(theme));
     });
+    connect(settingsMgr, &SettingsManager::catalogFeedsChanged, this, &SettingsView::onCatalogFeedsChanged);
     ui->settingsLabel->setText(gt("settings"));
     ui->zoomPercentLabel->setText(gt("zoom-level-setting"));
     ui->themeComboBox->addItem(gt("theme-system"));
@@ -76,6 +83,10 @@ SettingsView::SettingsView(QWidget *parent)
     ui->browseButton->setText(gt("browse"));
     ui->monitorClear->setText(gt("clear"));
     ui->monitorBrowse->setText(gt("browse"));
+    ui->catalogFeedsLabel->setText(gt("catalog-feeds"));
+    ui->catalogFeedUrl->setPlaceholderText(gt("catalog-feed-url-placeholder"));
+    ui->addCatalogFeed->setText(gt("add"));
+    ui->removeCatalogFeed->setText(gt("remove"));
     auto applyCopyIcon = [this]() {
         const QIcon copyIcon = themeAwareIcon("copy");
         ui->downloadDirPathCopy->setIcon(copyIcon);
@@ -111,7 +122,7 @@ SettingsView::SettingsView(QWidget *parent)
 
 void SettingsView::init(int zoomPercent, const QString &downloadDir,
                         const QString &monitorDir, const bool moveToTrash,
-                        bool reopentab, int theme)
+                        bool reopentab, int theme, const QStringList &catalogFeeds)
 {
     ui->zoomPercentSpinBox->setValue(zoomPercent);
     SettingsView::onDownloadDirChanged(downloadDir);
@@ -120,6 +131,7 @@ void SettingsView::init(int zoomPercent, const QString &downloadDir,
     ui->reopenTabToggle->setChecked(reopentab);
     const QSignalBlocker blocker(ui->themeComboBox);
     ui->themeComboBox->setCurrentIndex(theme);
+    onCatalogFeedsChanged(catalogFeeds);
 }
 bool SettingsView::confirmDialog( QString messageText, QString messageTitle)
 {
@@ -265,4 +277,46 @@ void SettingsView::onReopenTabChanged(bool reopen)
 void SettingsView::onThemeChanged(int index)
 {
     ui->themeComboBox->setCurrentIndex(index);
+}
+
+void SettingsView::addCatalogFeed()
+{
+    SettingsManager *settingsMgr = KiwixApp::instance()->getSettingsManager();
+    const QString feedUrl = SettingsManager::normalizeCatalogFeedUrl(ui->catalogFeedUrl->text());
+    if (feedUrl.isEmpty()) {
+        QMessageBox::warning(this, gt("invalid-catalog-feed-url-title"),
+                             gt("invalid-catalog-feed-url-text"));
+        return;
+    }
+
+    QStringList feeds = settingsMgr->getCatalogFeeds();
+    if (feeds.contains(feedUrl, Qt::CaseInsensitive)) {
+        QMessageBox::information(this, gt("catalog-feed-already-added-title"),
+                                 gt("catalog-feed-already-added-text"));
+        return;
+    }
+
+    feeds << feedUrl;
+    settingsMgr->setCatalogFeeds(feeds);
+    ui->catalogFeedUrl->clear();
+    ui->catalogFeedUrl->setFocus();
+}
+
+void SettingsView::removeCatalogFeed()
+{
+    SettingsManager *settingsMgr = KiwixApp::instance()->getSettingsManager();
+    QStringList feeds = settingsMgr->getCatalogFeeds();
+    const auto selectedItems = ui->catalogFeedsList->selectedItems();
+    for (const auto* item : selectedItems) {
+        feeds.removeAll(item->text());
+    }
+    settingsMgr->setCatalogFeeds(feeds);
+}
+
+void SettingsView::onCatalogFeedsChanged(const QStringList &catalogFeeds)
+{
+    ui->catalogFeedsList->clear();
+    ui->catalogFeedsList->addItems(catalogFeeds);
+    ui->removeCatalogFeed->setEnabled(!catalogFeeds.isEmpty()
+        && !ui->catalogFeedsList->selectedItems().isEmpty());
 }

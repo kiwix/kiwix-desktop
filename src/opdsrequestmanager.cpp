@@ -1,37 +1,91 @@
 #include "opdsrequestmanager.h"
-#include "kiwixapp.h"
 #include "useragent.h"
+
+#include <cstdlib>
+
+namespace
+{
+
+const QString DEFAULT_CATALOG_HOST = QStringLiteral("opds.nightly.library.kiwix.org");
+
+QString catalogUrlFromHostAndPort(const QString& host, int port)
+{
+    QString url = QStringLiteral("%1://%2")
+        .arg(port == 443 ? QStringLiteral("https") : QStringLiteral("http"), host);
+    if (port != 443) {
+        url += QStringLiteral(":%1").arg(port);
+    }
+    return url;
+}
+
+bool isValidCatalogUrl(const QString& catalogUrl)
+{
+    const QUrl url(catalogUrl);
+    const QString scheme = url.scheme().toLower();
+    return url.isValid()
+        && (scheme == QStringLiteral("http") || scheme == QStringLiteral("https"))
+        && !url.host().isEmpty();
+}
+
+QUrl catalogApiUrl(const QString& catalogUrl, const QString& path, const QUrlQuery& query)
+{
+    QUrl url(catalogUrl);
+    QString basePath = url.path();
+    while (basePath.endsWith(QLatin1Char('/'))) {
+        basePath.chop(1);
+    }
+    url.setPath(basePath + QStringLiteral("/catalog/v3") + path);
+    url.setQuery(query);
+    return url;
+}
+
+QString replyContent(QNetworkReply* reply)
+{
+    QString content;
+    if (reply->error() != QNetworkReply::OperationCanceledError) {
+        content = reply->readAll().data();
+    }
+    reply->deleteLater();
+    return content;
+}
+
+} // unnamed namespace
 
 OpdsRequestManager::OpdsRequestManager()
 {
 }
 
-QString OpdsRequestManager::getCatalogHost()
+QString OpdsRequestManager::getDefaultCatalogUrl()
 {
-    const char* const envVarVal = getenv("KIWIX_CATALOG_HOST");
-    return envVarVal
-         ? envVarVal
-         // TODO: switch back to "opds.library.kiwix.org" before the release
-         // (the /catalog/v3 feeds are only served by the nightly catalog yet)
-         : "opds.nightly.library.kiwix.org";
+    // TODO: switch back to "https://opds.library.kiwix.org" before the release
+    // (the /catalog/v3 feeds are only served by the nightly catalog yet)
+    return QStringLiteral("https://") + DEFAULT_CATALOG_HOST;
 }
 
-int OpdsRequestManager::getCatalogPort()
+QStringList OpdsRequestManager::getEffectiveCatalogUrls(const QStringList& catalogUrls)
 {
-    const char* const envVarVal = getenv("KIWIX_CATALOG_PORT");
-    return envVarVal
-         ? atoi(envVarVal)
-         : 443;
+    const char* const envHost = getenv("KIWIX_CATALOG_HOST");
+    const char* const envPort = getenv("KIWIX_CATALOG_PORT");
+    if (!envHost && !envPort) {
+        return catalogUrls;
+    }
+
+    const QString host = envHost
+        ? QString::fromLocal8Bit(envHost)
+        : DEFAULT_CATALOG_HOST;
+    const int port = envPort ? atoi(envPort) : 443;
+
+    QStringList urls;
+    urls << catalogUrlFromHostAndPort(host, port);
+    return urls;
 }
 
-void OpdsRequestManager::doUpdate(const QString& currentLanguage, const QString& categoryFilter)
+void OpdsRequestManager::doUpdate(quint64 batchId, const QString& catalogUrl,
+                                  const QString& currentLanguage,
+                                  const QString& categoryFilter)
 {
     QUrlQuery query;
 
-    // Service worker ZIM files are not (yet) supported
-    QStringList excludeTags("_sw:yes");
-
-    // Add filter by language (if necessary)
     if (currentLanguage != "") {
         query.addQueryItem("lang", currentLanguage);
     }
@@ -39,72 +93,68 @@ void OpdsRequestManager::doUpdate(const QString& currentLanguage, const QString&
     // Request all results (no pagination)
     query.addQueryItem("count", QString::number(-1));
 
-    // Add filter by category (if necessary)
     if (categoryFilter != "") {
         query.addQueryItem("category", categoryFilter);
     }
 
-    auto mp_reply = opdsResponseFromPath("/catalog/v3/entries", query);
-    connect(mp_reply, &QNetworkReply::finished, this, [=]() {
-        receiveContent(mp_reply);
-    });
+    requestOpds(batchId, catalogUrl, QStringLiteral("/entries"), query, RequestType::Entries);
 }
 
-QNetworkReply* OpdsRequestManager::opdsResponseFromPath(const QString &path, const QUrlQuery &query)
+void OpdsRequestManager::getLanguagesFromOpds(quint64 batchId, const QString& catalogUrl)
 {
-    QUrl url;
-    const int port = getCatalogPort();
-    url.setScheme(port == 443 ? "https" : "http");
-    url.setHost(getCatalogHost());
-    url.setPort(port);
-    url.setPath(path);
-    url.setQuery(query);
+    requestOpds(batchId, catalogUrl, QStringLiteral("/languages"), QUrlQuery(), RequestType::Languages);
+}
+
+void OpdsRequestManager::getCategoriesFromOpds(quint64 batchId, const QString& catalogUrl)
+{
+    requestOpds(batchId, catalogUrl, QStringLiteral("/categories"), QUrlQuery(), RequestType::Categories);
+}
+
+void OpdsRequestManager::requestOpds(quint64 batchId, const QString& catalogUrl,
+                                     const QString& path, const QUrlQuery& query,
+                                     RequestType type)
+{
+    if (!isValidCatalogUrl(catalogUrl)) {
+        emitResponse(type, batchId, catalogUrl, QString());
+        return;
+    }
+
+    const QUrl url = catalogApiUrl(catalogUrl, path, query);
+    QNetworkReply* reply = opdsResponseFromUrl(url);
+    connect(reply, &QNetworkReply::finished, this,
+            [this, batchId, catalogUrl, type, reply]() {
+                receiveContent(batchId, catalogUrl, type, reply);
+            });
+}
+
+QNetworkReply* OpdsRequestManager::opdsResponseFromUrl(const QUrl& url)
+{
     qInfo() << "Downloading" << url.toString(QUrl::FullyEncoded);
     QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, kiwixUserAgent());
     return m_networkManager.get(request);
 }
 
-void OpdsRequestManager::getLanguagesFromOpds()
+void OpdsRequestManager::receiveContent(quint64 batchId, QString catalogUrl,
+                                        RequestType type, QNetworkReply* reply)
 {
-    auto mp_reply = opdsResponseFromPath("/catalog/v3/languages");
-    connect(mp_reply, &QNetworkReply::finished, this, [=]() {
-        receiveLanguages(mp_reply);
-    });
+    emitResponse(type, batchId, catalogUrl, replyContent(reply));
 }
 
-void OpdsRequestManager::getCategoriesFromOpds()
+void OpdsRequestManager::emitResponse(RequestType type, quint64 batchId,
+                                      const QString& catalogUrl, const QString& content)
 {
-    auto mp_reply = opdsResponseFromPath("/catalog/v3/categories");
-    connect(mp_reply, &QNetworkReply::finished, this, [=]() {
-        receiveCategories(mp_reply);
-    });
-}
-
-QString replyContent(QNetworkReply *mp_reply)
-{
-    QString content;
-    if (mp_reply->error() != QNetworkReply::OperationCanceledError) {
-        content = mp_reply->readAll().data();
+    switch (type) {
+    case RequestType::Entries:
+        emit requestReceived(batchId, catalogUrl, content);
+        break;
+    case RequestType::Languages:
+        emit languagesReceived(batchId, catalogUrl, content);
+        break;
+    case RequestType::Categories:
+        emit categoriesReceived(batchId, catalogUrl, content);
+        break;
     }
-    mp_reply->deleteLater();
-    mp_reply = nullptr;
-    return content;
 }
-
-void OpdsRequestManager::receiveLanguages(QNetworkReply *mp_reply)
-{
-    emit(languagesReceived(replyContent(mp_reply)));
-}
-
-void OpdsRequestManager::receiveCategories(QNetworkReply *mp_reply)
-{
-    emit(categoriesReceived(replyContent(mp_reply)));
-}
-
-void OpdsRequestManager::receiveContent(QNetworkReply *mp_reply)
-{
-    emit(requestReceived(replyContent(mp_reply)));
-}
-

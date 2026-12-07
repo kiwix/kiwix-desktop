@@ -102,6 +102,11 @@ ContentManager::ContentManager(Library* library)
     connect(treeView, &QTreeView::doubleClicked, this, &ContentManager::openBookWithIndex);
     connect(&m_remoteLibraryManager, &OpdsRequestManager::languagesReceived, this, &ContentManager::updateLanguages);
     connect(&m_remoteLibraryManager, &OpdsRequestManager::categoriesReceived, this, &ContentManager::updateCategories);
+    connect(getSettingsManager(), &SettingsManager::catalogFeedsChanged, this, [this]() {
+        if (!m_local) {
+            updateLibrary();
+        }
+    });
     setCategories();
     setLanguages();
 
@@ -252,10 +257,30 @@ void ContentManager::setCategories()
             categories.push_back(categoryName);
         }
         m_categories = categories;
+        m_categoriesBatch = ++m_requestBatch;
+        m_categoriesReceived = 0;
+        m_categoriesExpected = 0;
+        m_pendingCategories.clear();
         emit(categoriesLoaded(m_categories));
         return;
     }
-    m_remoteLibraryManager.getCategoriesFromOpds();
+    const auto feedUrls = getCatalogFeedUrls();
+    if (feedUrls.isEmpty()) {
+        m_categoriesBatch = ++m_requestBatch;
+        m_categoriesReceived = 0;
+        m_categoriesExpected = 0;
+        m_pendingCategories.clear();
+        m_categories.clear();
+        emit(categoriesLoaded(m_categories));
+        return;
+    }
+    m_categoriesBatch = ++m_requestBatch;
+    m_categoriesReceived = 0;
+    m_categoriesExpected = feedUrls.size();
+    m_pendingCategories.clear();
+    for (const auto& feedUrl : feedUrls) {
+        m_remoteLibraryManager.getCategoriesFromOpds(m_categoriesBatch, feedUrl);
+    }
 }
 
 void ContentManager::setLanguages()
@@ -269,10 +294,30 @@ void ContentManager::setLanguages()
             languages.push_back({selfName, langCode});
         }
         m_languages = languages;
+        m_languagesBatch = ++m_requestBatch;
+        m_languagesReceived = 0;
+        m_languagesExpected = 0;
+        m_pendingLanguages.clear();
         emit(languagesLoaded(m_languages));
         return;
     }
-    m_remoteLibraryManager.getLanguagesFromOpds();
+    const auto feedUrls = getCatalogFeedUrls();
+    if (feedUrls.isEmpty()) {
+        m_languagesBatch = ++m_requestBatch;
+        m_languagesReceived = 0;
+        m_languagesExpected = 0;
+        m_pendingLanguages.clear();
+        m_languages.clear();
+        emit(languagesLoaded(m_languages));
+        return;
+    }
+    m_languagesBatch = ++m_requestBatch;
+    m_languagesReceived = 0;
+    m_languagesExpected = feedUrls.size();
+    m_pendingLanguages.clear();
+    for (const auto& feedUrl : feedUrls) {
+        m_remoteLibraryManager.getLanguagesFromOpds(m_languagesBatch, feedUrl);
+    }
 }
 
 namespace
@@ -451,17 +496,22 @@ void ContentManager::openBookPreview(const QString &id)
 {
     try {
         QMutexLocker locker(&remoteLibraryLocker);
-        const std::string &downloadUrl =
+        const std::string downloadUrl =
             mp_remoteLibrary->getBookById(id.toStdString()).getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT);
+        QString catalogUrl = m_remoteBookCatalogUrls.value(id);
         locker.unlock();
+        if (catalogUrl.isEmpty()) {
+            const auto feedUrls = getCatalogFeedUrls();
+            catalogUrl = feedUrls.isEmpty() ? OpdsRequestManager::getDefaultCatalogUrl() : feedUrls.first();
+        }
 
         /* Extract the Zim name from the book's download URL */
         const auto zimNameStartIndex = downloadUrl.find_last_of('/') + 1;
-        const std::string& zimName = downloadUrl.substr(
+        const std::string zimName = downloadUrl.substr(
             zimNameStartIndex,
             downloadUrl.find(".zim", zimNameStartIndex) - zimNameStartIndex);
 
-        const QUrl previewUrl = getRemoteLibraryUrl() + "/viewer#" + zimName.c_str();
+        const QUrl previewUrl = catalogUrl + "/viewer#" + QString::fromStdString(zimName);
         QDesktopServices::openUrl(previewUrl);
     } catch (...) {}
 }
@@ -584,12 +634,9 @@ const kiwix::Book& ContentManager::getRemoteOrLocalBook(const QString &id)
     }
 }
 
-QString ContentManager::getRemoteLibraryUrl() const
+QStringList ContentManager::getCatalogFeedUrls() const
 {
-    auto host = m_remoteLibraryManager.getCatalogHost();
-    auto port = m_remoteLibraryManager.getCatalogPort();
-    return port == 443 ? "https://" + host
-                        : "http://" + host + ":" + QString::number(port);
+    return OpdsRequestManager::getEffectiveCatalogUrls(getSettingsManager()->getCatalogFeeds());
 }
 
 static const char MSG_FOR_PREVENTED_RMSTAR_OPERATION[] = R"(
@@ -747,46 +794,132 @@ void ContentManager::setCurrentContentTypeFilter(FilterList contentTypeFiltersPa
 
 void ContentManager::updateLibrary() {
     if (m_local) {
+        m_entriesBatch = ++m_requestBatch;
+        m_entriesReceived = 0;
+        m_entriesExpected = 0;
+        m_pendingEntryContents.clear();
         emit(pendingRequest(false));
         emit(booksChanged());
         return;
     }
+    const auto feedUrls = getCatalogFeedUrls();
+    if (feedUrls.isEmpty()) {
+        m_entriesBatch = ++m_requestBatch;
+        m_entriesReceived = 0;
+        m_entriesExpected = 0;
+        m_pendingEntryContents.clear();
+        {
+            QMutexLocker locker(&remoteLibraryLocker);
+            mp_remoteLibrary = kiwix::Library::create();
+            m_remoteBookCatalogUrls.clear();
+        }
+        emit(pendingRequest(false));
+        emit(booksChanged());
+        return;
+    }
+    m_entriesBatch = ++m_requestBatch;
+    m_entriesReceived = 0;
+    m_entriesExpected = feedUrls.size();
+    m_pendingEntryContents.clear();
     try {
         emit(pendingRequest(true));
-        m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter);
+        for (const auto& feedUrl : feedUrls) {
+            m_remoteLibraryManager.doUpdate(m_entriesBatch, feedUrl, m_currentLanguage, m_categoryFilter);
+        }
     } catch (std::runtime_error&) {}
 }
 
-void ContentManager::updateRemoteLibrary(const QString& content) {
-    (void) QtConcurrent::run([=]() {
-        QMutexLocker locker(&remoteLibraryLocker);
-        mp_remoteLibrary = kiwix::Library::create();
-        kiwix::Manager manager(mp_remoteLibrary);
-        manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
-        emit(this->booksChanged());
-        emit(this->pendingRequest(false));
+void ContentManager::updateRemoteLibrary(quint64 batchId, const QString& feedUrl, const QString& content) {
+    if (batchId != m_entriesBatch) {
+        return;
+    }
+    m_pendingEntryContents.append({feedUrl, content});
+    if (++m_entriesReceived < m_entriesExpected) {
+        return;
+    }
+    const auto contents = m_pendingEntryContents;
+    m_pendingEntryContents.clear();
+    (void) QtConcurrent::run([this, contents]() {
+        auto remoteLibrary = kiwix::Library::create();
+        QHash<QString, QString> bookCatalogUrls;
+        for (const auto& feedContent : contents) {
+            try {
+                auto feedLibrary = kiwix::Library::create();
+                kiwix::Manager feedManager(feedLibrary);
+                if (!feedManager.readOpds(feedContent.second.toStdString(), feedContent.first.toStdString())) {
+                    continue;
+                }
+                for (const auto& bookId : feedLibrary->getBooksIds()) {
+                    const auto& book = feedLibrary->getBookById(bookId);
+                    remoteLibrary->addOrUpdateBook(book);
+                    bookCatalogUrls[QString::fromStdString(bookId)] = feedContent.first;
+                }
+            } catch (...) {
+                continue;
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, remoteLibrary, bookCatalogUrls]() {
+            {
+                QMutexLocker locker(&remoteLibraryLocker);
+                mp_remoteLibrary = remoteLibrary;
+                m_remoteBookCatalogUrls = bookCatalogUrls;
+            }
+            emit(this->booksChanged());
+            emit(this->pendingRequest(false));
+        }, Qt::QueuedConnection);
     });
 }
 
-void ContentManager::updateLanguages(const QString& content) {
-    auto languages = kiwix::readLanguagesFromFeed(content.toStdString());
-    LanguageList tempLanguages;
-    for (auto language : languages) {
-        auto code = QString::fromStdString(language.first);
-        auto title = QString::fromStdString(language.second);
-        tempLanguages.push_back({title, code});
+void ContentManager::updateLanguages(quint64 batchId, const QString& feedUrl, const QString& content) {
+    Q_UNUSED(feedUrl)
+    if (batchId != m_languagesBatch) {
+        return;
     }
-    m_languages = tempLanguages;
+    if (!content.isEmpty()) {
+        try {
+            auto languages = kiwix::readLanguagesFromFeed(content.toStdString());
+            for (auto language : languages) {
+                auto code = QString::fromStdString(language.first);
+                auto title = QString::fromStdString(language.second);
+                m_pendingLanguages.push_back({title, code});
+            }
+        } catch (...) {}
+    }
+    if (++m_languagesReceived < m_languagesExpected) {
+        return;
+    }
+    LanguageList mergedLanguages;
+    QStringList seenCodes;
+    for (const auto& language : m_pendingLanguages) {
+        if (!seenCodes.contains(language.second)) {
+            seenCodes << language.second;
+            mergedLanguages << language;
+        }
+    }
+    m_pendingLanguages.clear();
+    m_languages = mergedLanguages;
     emit(languagesLoaded(m_languages));
 }
 
-void ContentManager::updateCategories(const QString& content) {;
-    auto categories = kiwix::readCategoriesFromFeed(content.toStdString());
-    QStringList tempCategories;
-    for (auto catg : categories) {
-        tempCategories.push_back(QString::fromStdString(catg));
+void ContentManager::updateCategories(quint64 batchId, const QString& feedUrl, const QString& content) {
+    Q_UNUSED(feedUrl)
+    if (batchId != m_categoriesBatch) {
+        return;
     }
-    m_categories = tempCategories;
+    if (!content.isEmpty()) {
+        try {
+            auto categories = kiwix::readCategoriesFromFeed(content.toStdString());
+            for (auto catg : categories) {
+                m_pendingCategories.push_back(QString::fromStdString(catg));
+            }
+        } catch (...) {}
+    }
+    if (++m_categoriesReceived < m_categoriesExpected) {
+        return;
+    }
+    m_pendingCategories.removeDuplicates();
+    m_categories = m_pendingCategories;
+    m_pendingCategories.clear();
     emit(categoriesLoaded(m_categories));
 }
 

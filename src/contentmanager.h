@@ -2,6 +2,7 @@
 #define CONTENTMANAGER_H
 
 #include <QObject>
+#include <QHash>
 #include "library.h"
 #include "contentmanagerview.h"
 #include "opdsrequestmanager.h"
@@ -96,9 +97,9 @@ public slots:
     void setSortBy(const QString& sortBy, const bool sortOrderAsc);
     // eraseBook() asks for confirmation (reallyEraseBook() doesn't)
     void eraseBook(const QString& id);
-    void updateRemoteLibrary(const QString& content);
-    void updateLanguages(const QString& content);
-    void updateCategories(const QString& content);
+    void updateRemoteLibrary(quint64 batchId, const QString& feedUrl, const QString& content);
+    void updateLanguages(quint64 batchId, const QString& feedUrl, const QString& content);
+    void updateCategories(quint64 batchId, const QString& feedUrl, const QString& content);
     void pauseBook(const QString& id, QModelIndex index);
     void resumeBook(const QString& id, QModelIndex index);
     void cancelBook(const QString& id);
@@ -168,7 +169,7 @@ private: // functions
     // Get the book with the specified id from
     // the remote or local library (in that order).
     const kiwix::Book& getRemoteOrLocalBook(const QString &id);
-    QString getRemoteLibraryUrl() const;
+    QStringList getCatalogFeedUrls() const;
 
     void startDownload(QString bookId) override;
     void removeDownload(QString bookId);
@@ -192,6 +193,23 @@ private: // data
 
     ContentManagerModel *managerModel;
     QMutex remoteLibraryLocker;
+
+    /* Tracks the OPDS feed requests issued for the remote library so that
+       replies can be aggregated per feed and stale batches ignored. */
+    quint64 m_requestBatch = 0;
+    quint64 m_entriesBatch = 0;
+    quint64 m_languagesBatch = 0;
+    quint64 m_categoriesBatch = 0;
+    int m_entriesReceived = 0;
+    int m_entriesExpected = 0;
+    int m_languagesReceived = 0;
+    int m_languagesExpected = 0;
+    int m_categoriesReceived = 0;
+    int m_categoriesExpected = 0;
+    QList<QPair<QString, QString>> m_pendingEntryContents;
+    LanguageList m_pendingLanguages;
+    QStringList m_pendingCategories;
+    QHash<QString, QString> m_remoteBookCatalogUrls;
 
     QFileSystemWatcher m_watcher;
     QMutex m_updateFromDirMutex;
