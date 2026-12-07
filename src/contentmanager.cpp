@@ -483,7 +483,12 @@ void ContentManager::downloadDisappeared(QString bookId)
         return;
     }
 
-    mp_library->setBookDownloadId(bookId, "");
+    if (mp_library->getBookDownloadId(bookId).empty()) {
+        return;
+    }
+
+    eraseBookFilesFromComputer(mp_library->getBookFilePath(bookId), false);
+    mp_library->removeBookFromLibraryById(bookId);
     mp_library->save();
     emit(mp_library->booksChanged());
 }
