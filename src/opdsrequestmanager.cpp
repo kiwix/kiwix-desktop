@@ -27,14 +27,15 @@ bool isValidCatalogUrl(const QString& catalogUrl)
         && !url.host().isEmpty();
 }
 
-QUrl catalogApiUrl(const QString& catalogUrl, const QString& path, const QUrlQuery& query)
+QUrl catalogApiUrl(const QString& catalogUrl, const QString& version,
+                   const QString& path, const QUrlQuery& query)
 {
     QUrl url(catalogUrl);
     QString basePath = url.path();
     while (basePath.endsWith(QLatin1Char('/'))) {
         basePath.chop(1);
     }
-    url.setPath(basePath + QStringLiteral("/catalog/v3") + path);
+    url.setPath(basePath + QStringLiteral("/catalog/") + version + path);
     url.setQuery(query);
     return url;
 }
@@ -119,12 +120,25 @@ void OpdsRequestManager::requestOpds(quint64 batchId, const QString& catalogUrl,
         return;
     }
 
-    const QUrl url = catalogApiUrl(catalogUrl, path, query);
+    const QUrl url = catalogApiUrl(catalogUrl, QStringLiteral("v3"), path, query);
     QNetworkReply* reply = opdsResponseFromUrl(url);
     connect(reply, &QNetworkReply::finished, this,
-            [this, batchId, catalogUrl, type, reply]() {
-                receiveContent(batchId, catalogUrl, type, reply);
-            });
+            [this, batchId, catalogUrl, path, query, type, reply]() {
+        if (reply->error() == QNetworkReply::NoError) {
+            receiveContent(batchId, catalogUrl, type, reply);
+            return;
+        }
+        /* The /catalog/v3 API is not available on every OPDS catalog
+           (e.g. kiwix-serve instances and older catalogs only provide
+           /catalog/v2). Retry once against the v2 endpoint. */
+        reply->deleteLater();
+        const QUrl fallbackUrl = catalogApiUrl(catalogUrl, QStringLiteral("v2"), path, query);
+        QNetworkReply* fallbackReply = opdsResponseFromUrl(fallbackUrl);
+        connect(fallbackReply, &QNetworkReply::finished, this,
+                [this, batchId, catalogUrl, type, fallbackReply]() {
+            receiveContent(batchId, catalogUrl, type, fallbackReply);
+        });
+    });
 }
 
 QNetworkReply* OpdsRequestManager::opdsResponseFromUrl(const QUrl& url)
