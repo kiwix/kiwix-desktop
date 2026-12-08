@@ -5,11 +5,13 @@
 #include <kiwix/library.h>
 #include <zim/archive.h>
 #include <zim/search.h>
+#include <zim/suggestion.h>
 #include <qstring.h>
 #include <memory>
 
 #include <QObject>
 #include <QSharedPointer>
+#include <QCache>
 #include <QMap>
 #include <QMutex>
 #include <QIcon>
@@ -33,8 +35,17 @@ public:
     virtual ~Library();
     void load(const QString& libraryDirectory);
     QString openBookFromPath(const QString& zimPath);
+    struct CachedSuggestionSearcher {
+        std::shared_ptr<zim::Archive> archive;
+        zim::SuggestionSearcher searcher;
+        QMutex mutex;
+        explicit CachedSuggestionSearcher(std::shared_ptr<zim::Archive> archive)
+            : archive(std::move(archive)), searcher(*this->archive) {}
+    };
+
     std::shared_ptr<zim::Archive> getArchive(const QString& zimId);
     std::shared_ptr<zim::Searcher> getSearcher(const QString& zimId);
+    std::shared_ptr<CachedSuggestionSearcher> getSuggestionSearcher(const QString& zimId);
     QIcon getBookIcon(const QString& zimId);
     QStringList getBookIds() const;
     QStringList listBookIds(const kiwix::Filter& filter, kiwix::supportedListSortBy sortBy, bool ascending) const;
@@ -69,6 +80,9 @@ private:
     // so it is kept here and saved to a file of its own.
     QMap<QString, std::string> m_downloadIds;
     mutable QMutex m_downloadIdsMutex;
+    static constexpr int MAX_CACHED_SUGGESTION_SEARCHERS = 16;
+    QCache<QString, std::shared_ptr<CachedSuggestionSearcher>> m_suggestionSearchers;
+    QMutex m_suggestionSearchersMutex;
 
     void readDownloadIds();
     void writeDownloadIds() const;
