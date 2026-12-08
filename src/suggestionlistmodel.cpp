@@ -82,10 +82,10 @@ QVariant SuggestionListModel::headerData(int section,
     return QVariant();
 }
 
-void SuggestionListModel::resetSuggestions()
+void SuggestionListModel::resetSuggestions(const QList<SuggestionData> &suggestionList)
 {
     beginResetModel();
-    m_suggestions.clear();
+    m_suggestions = suggestionList;
     endResetModel();
 }
 
