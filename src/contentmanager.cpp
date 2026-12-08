@@ -8,6 +8,8 @@
 #include <QUrlQuery>
 #include <QUrl>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QMessageBox>
 #include "contentmanagermodel.h"
 #include <zim/error.h>
@@ -406,7 +408,7 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
         const kiwix::Book& b = mp_library->getBookById(bookId);
         return mp_library->getBookDownloadId(bookId).empty()
              ? getStateOfLocalBook(b)
-             : BookState::DOWNLOADING;
+             : BookState::ERROR_MISSING_ZIM_FILE;
     } catch (...) {}
 
     try {
@@ -487,7 +489,16 @@ void ContentManager::downloadDisappeared(QString bookId)
         return;
     }
 
-    eraseBookFilesFromComputer(mp_library->getBookFilePath(bookId), false);
+    const std::string bookPath = mp_library->getBookFilePath(bookId);
+    if (!eraseDownloadFilesFromComputer(bookPath)) {
+        std::cerr << "Keeping library entry for disappeared download '"
+                  << bookId.toStdString()
+                  << "' so cleanup of '" << bookPath
+                  << "' can be retried later." << std::endl;
+        emit(mp_library->booksChanged());
+        return;
+    }
+
     mp_library->removeBookFromLibraryById(bookId);
     mp_library->save();
     emit(mp_library->booksChanged());
@@ -627,6 +638,47 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
 #endif
         dir.remove(file); // moveToTrash will always be false here, no check required.
     }
+}
+
+bool ContentManager::eraseDownloadFilesFromComputer(const std::string& bookPath)
+{
+    if (bookPath.empty() || kiwix::getLastPathElement(bookPath).empty()) {
+        std::cerr << MSG_FOR_PREVENTED_RMSTAR_OPERATION << std::endl;
+        return false;
+    }
+
+    const QString basePath = QString::fromStdString(bookPath);
+    QStringList candidateFiles = {
+        basePath,
+        basePath + ".aria2"
+    };
+    if (!basePath.endsWith(".meta4")) {
+        candidateFiles.append(basePath + ".meta4");
+        candidateFiles.append(basePath + ".meta4.aria2");
+    }
+
+    bool allRemoved = true;
+    for (const QString& filePath : candidateFiles) {
+        const QFileInfo info(filePath);
+        if (!info.exists() && !info.isSymLink()) {
+            continue;
+        }
+        if (info.isDir() && !info.isSymLink()) {
+            std::cerr << "Refusing to remove directory while cleaning up download: '"
+                      << filePath.toStdString() << "'" << std::endl;
+            allRemoved = false;
+            continue;
+        }
+        QFile file(filePath);
+        if (!file.remove() && (QFileInfo::exists(filePath) || QFileInfo(filePath).isSymLink())) {
+            std::cerr << "Failed to remove incomplete download file '"
+                      << filePath.toStdString() << "': "
+                      << file.errorString().toStdString() << std::endl;
+            allRemoved = false;
+        }
+    }
+
+    return allRemoved;
 }
 
 QString formatText(QString text)
