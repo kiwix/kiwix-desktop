@@ -95,8 +95,10 @@ ContentManager::ContentManager(Library* library)
     connect(this, &ContentManager::filterParamsChanged, this, &ContentManager::updateLibrary);
     connect(this, &ContentManager::booksChanged, this, [=]() {
         updateModel();
-        setCategories();
-        setLanguages();
+        if (m_local) {
+            setCategories();
+            setLanguages();
+        }
     });
     connect(&m_remoteLibraryManager, &OpdsRequestManager::requestReceived, this, &ContentManager::updateRemoteLibrary);
     connect(mp_view->getView(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(onCustomContextMenu(const QPoint &)));
@@ -106,6 +108,8 @@ ContentManager::ContentManager(Library* library)
     connect(&m_remoteLibraryManager, &OpdsRequestManager::categoriesReceived, this, &ContentManager::updateCategories);
     setCategories();
     setLanguages();
+    fetchRemoteCategories();
+    fetchRemoteLanguages();
 
     connect(this, &DownloadManager::downloadUpdated,
             this, &ContentManager::updateDownload);
@@ -246,8 +250,8 @@ QStringList ContentManager::getTranslations(const QStringList &keys)
 
 void ContentManager::setCategories()
 {
-    QStringList categories;
     if (m_local) {
+        QStringList categories;
         auto categoryData = mp_library->getKiwixLibrary()->getBooksCategories();
         for (auto category : categoryData) {
             auto categoryName = QString::fromStdString(category);
@@ -257,13 +261,17 @@ void ContentManager::setCategories()
         emit(categoriesLoaded(m_categories));
         return;
     }
-    m_remoteLibraryManager.getCategoriesFromOpds();
+    m_categories = m_remoteCategories;
+    emit(categoriesLoaded(m_categories));
+    if (!m_remoteCategoriesLoaded) {
+        fetchRemoteCategories();
+    }
 }
 
 void ContentManager::setLanguages()
 {
-    LanguageList languages;
     if (m_local) {
+        LanguageList languages;
         auto languageData = mp_library->getKiwixLibrary()->getBooksLanguages();
         for (auto language : languageData) {
             auto langCode = QString::fromStdString(language);
@@ -274,6 +282,28 @@ void ContentManager::setLanguages()
         emit(languagesLoaded(m_languages));
         return;
     }
+    m_languages = m_remoteLanguages;
+    emit(languagesLoaded(m_languages));
+    if (!m_remoteLanguagesLoaded) {
+        fetchRemoteLanguages();
+    }
+}
+
+void ContentManager::fetchRemoteCategories()
+{
+    if (m_remoteCategoriesLoaded || m_remoteCategoriesFetching) {
+        return;
+    }
+    m_remoteCategoriesFetching = true;
+    m_remoteLibraryManager.getCategoriesFromOpds();
+}
+
+void ContentManager::fetchRemoteLanguages()
+{
+    if (m_remoteLanguagesLoaded || m_remoteLanguagesFetching) {
+        return;
+    }
+    m_remoteLanguagesFetching = true;
     m_remoteLibraryManager.getLanguagesFromOpds();
 }
 
@@ -826,6 +856,10 @@ void ContentManager::updateRemoteLibrary(const QString& content) {
 }
 
 void ContentManager::updateLanguages(const QString& content) {
+    m_remoteLanguagesFetching = false;
+    if (content.isEmpty()) {
+        return;
+    }
     auto languages = kiwix::readLanguagesFromFeed(content.toStdString());
     LanguageList tempLanguages;
     for (auto language : languages) {
@@ -833,18 +867,36 @@ void ContentManager::updateLanguages(const QString& content) {
         auto title = QString::fromStdString(language.second);
         tempLanguages.push_back({title, code});
     }
-    m_languages = tempLanguages;
-    emit(languagesLoaded(m_languages));
+    if (tempLanguages.isEmpty()) {
+        return;
+    }
+    m_remoteLanguages = tempLanguages;
+    m_remoteLanguagesLoaded = true;
+    if (!m_local) {
+        m_languages = m_remoteLanguages;
+        emit(languagesLoaded(m_languages));
+    }
 }
 
-void ContentManager::updateCategories(const QString& content) {;
+void ContentManager::updateCategories(const QString& content) {
+    m_remoteCategoriesFetching = false;
+    if (content.isEmpty()) {
+        return;
+    }
     auto categories = kiwix::readCategoriesFromFeed(content.toStdString());
     QStringList tempCategories;
     for (auto catg : categories) {
         tempCategories.push_back(QString::fromStdString(catg));
     }
-    m_categories = tempCategories;
-    emit(categoriesLoaded(m_categories));
+    if (tempCategories.isEmpty()) {
+        return;
+    }
+    m_remoteCategories = tempCategories;
+    m_remoteCategoriesLoaded = true;
+    if (!m_local) {
+        m_categories = m_remoteCategories;
+        emit(categoriesLoaded(m_categories));
+    }
 }
 
 void ContentManager::setSearch(const QString &search)

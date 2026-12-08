@@ -2,8 +2,20 @@
 #include "kiwixapp.h"
 #include "useragent.h"
 
+#include <QDir>
+#include <QNetworkDiskCache>
+#include <QStandardPaths>
+
 OpdsRequestManager::OpdsRequestManager()
 {
+    const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (!cacheDir.isEmpty()) {
+        const QString opdsCacheDir = QDir(cacheDir).filePath("opds");
+        QDir().mkpath(opdsCacheDir);
+        auto *diskCache = new QNetworkDiskCache(&m_networkManager);
+        diskCache->setCacheDirectory(opdsCacheDir);
+        m_networkManager.setCache(diskCache);
+    }
 }
 
 QString OpdsRequestManager::getCatalogHost()
@@ -85,7 +97,7 @@ void OpdsRequestManager::getCategoriesFromOpds()
 QString replyContent(QNetworkReply *mp_reply)
 {
     QString content;
-    if (mp_reply->error() != QNetworkReply::OperationCanceledError) {
+    if (mp_reply->error() == QNetworkReply::NoError) {
         content = mp_reply->readAll().data();
     }
     mp_reply->deleteLater();
