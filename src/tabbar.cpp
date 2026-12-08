@@ -185,6 +185,11 @@ ZimView* TabBar::createNewTab(bool setCurrent, bool nextToCurrentTab)
 
     connect(tab, &ZimView::webActionEnabledChanged,
             this, &TabBar::onWebviewHistoryActionChanged);
+    connect(tab->getWebView(), &WebView::zimIdChanged,
+            this, [this, tab](const QString&) {
+                if (currentZimView() == tab)
+                    emit currentZimIdChanged();
+            });
 
     KiwixApp::instance()->saveListOfOpenTabs();
     return tab;
