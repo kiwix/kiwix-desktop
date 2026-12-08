@@ -85,7 +85,7 @@ void OpdsRequestManager::getCategoriesFromOpds()
 QString replyContent(QNetworkReply *mp_reply)
 {
     QString content;
-    if (mp_reply->error() != QNetworkReply::OperationCanceledError) {
+    if (mp_reply->error() == QNetworkReply::NoError) {
         content = mp_reply->readAll().data();
     }
     mp_reply->deleteLater();
