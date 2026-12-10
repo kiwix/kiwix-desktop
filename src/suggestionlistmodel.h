@@ -37,7 +37,7 @@ public:
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
 
-    void resetSuggestions();
+    void resetSuggestions(const QList<SuggestionData>& suggestionList = {});
     void append(const QList<SuggestionData>& suggestionList);
 
     int countOfRegularSuggestions() const;

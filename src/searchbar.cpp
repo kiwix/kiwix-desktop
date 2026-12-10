@@ -100,6 +100,9 @@ SearchBarLineEdit::SearchBarLineEdit(QWidget *parent) :
        have to do this manually. We also sized header the same as items.
     */
     connect(&m_suggestionModel, &QAbstractListModel::modelReset, [=](){
+        if (m_suggestionModel.rowCount() == 0) {
+            return;
+        }
         /* +1 for header. */
         const int maxItem = m_completer.maxVisibleItems();
         const int count = std::min(m_suggestionModel.rowCount(), maxItem) + 1;
@@ -205,10 +208,10 @@ void SearchBarLineEdit::onSelectedZimChanged()
     m_token++;
     m_suggestionRequestPending = false;
     m_suggestionsAreValidFor.clear();
-    clearSuggestions();
     if (shouldRefresh) {
         updateCompletion();
     } else {
+        clearSuggestions();
         hideSuggestions();
     }
 }
@@ -267,12 +270,14 @@ void SearchBarLineEdit::updateCompletion()
     m_token++;
     m_suggestionRequestPending = false;
     m_suggestionsAreValidFor.clear();
-    clearSuggestions();
     const auto& multiZim = KiwixApp::instance()->getSearchBar().getMultiZimButton();
     if (multiZim.getZimIds().isEmpty() || m_searchbarInput.isEmpty()) {
+        clearSuggestions();
         hideSuggestions();
         return;
     }
+    m_moreSuggestionsAreAvailable = false;
+    m_aboutToScrollPastEnd = false;
     fetchSuggestions(&SearchBarLineEdit::onInitialSuggestions);
 }
 
@@ -379,7 +384,8 @@ void SearchBarLineEdit::fetchSuggestions(NewSuggestionHandlerFuncPtr callback)
     if (zimIds.isEmpty()) {
         return;
     }
-    const int start = m_suggestionModel.countOfRegularSuggestions();
+    const bool replace = callback == &SearchBarLineEdit::onInitialSuggestions;
+    const int start = replace ? 0 : m_suggestionModel.countOfRegularSuggestions();
     const auto searchText = m_searchbarInput;
     m_suggestionRequestPending = true;
     const auto suggestionWorker = new SuggestionListWorker(zimIds, searchText, m_token, start, this);
@@ -390,7 +396,11 @@ void SearchBarLineEdit::fetchSuggestions(NewSuggestionHandlerFuncPtr callback)
                 }
 
                 m_suggestionRequestPending = false;
-                m_suggestionModel.append(suggestionList);
+                if (replace) {
+                    m_suggestionModel.resetSuggestions(suggestionList);
+                } else {
+                    m_suggestionModel.append(suggestionList);
+                }
                 m_suggestionsAreValidFor = searchText;
                 const int listSize = suggestionList.size();
                 const bool hasFullText = listSize > 0 && suggestionList.back().isFullTextSearchSuggestion();
