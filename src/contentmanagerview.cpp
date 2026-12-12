@@ -40,8 +40,9 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     connect(mp_ui->m_view, &QTreeView::expanded, this, &ContentManagerView::onExpanded);
     connect(this, &ContentManagerView::sizeHintChanged, managerDelegate, &QStyledItemDelegate::sizeHintChanged);
 
-    // Needed to reveal the situation with downloads not being updated timely
-    // (due to aria2c becoming unresponsive when saving to slow storage)
+    // Repaint periodically so that the download speed of a download that has
+    // stopped receiving status updates changes to "---"
+    // (see DownloadState::getDownloadSpeed())
     QTimer *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, [this]() { mp_ui->m_view->viewport()->update(); });
     timer->start(1000);
