@@ -4,6 +4,7 @@
 #include <QButtonGroup>
 #include <QRadioButton>
 #include "kiwixapp.h"
+#include "contentmanager.h"
 #include "multizimbutton.h"
 #include "css_constants.h"
 
@@ -32,11 +33,18 @@ MultiZimButton::MultiZimButton(QWidget *parent) :
 
 void MultiZimButton::updateDisplay()
 {
+    const auto library = KiwixApp::instance()->getLibrary();
+    const auto contentManager = KiwixApp::instance()->getContentManager();
+    if (!library || !contentManager)
+        return;
+
+    onCurrentZimChanged();
+    const QString prevSelectedId = m_selectedZimId;
+
     mp_buttonList->clear();
     for (const auto& button : mp_radioButtonGroup->buttons())
         mp_radioButtonGroup->removeButton(button);
 
-    const auto library = KiwixApp::instance()->getLibrary();
     const auto view = KiwixApp::instance()->getTabWidget()->currentWebView();
     QListWidgetItem* currentItem = nullptr;
     QIcon currentIcon;
@@ -44,10 +52,8 @@ void MultiZimButton::updateDisplay()
     const int itemHeight = paddingTopBot + CSS::ZimItemWidget::QLabel::lineHeight;
     for (const auto& bookId : library->getBookIds())
     {
-        try
-        {
-            library->getArchive(bookId);
-        } catch (...) { continue; }
+        if (!isBookAvailable(bookId))
+            continue;
 
         const QString bookTitle = QString::fromStdString(library->getBookById(bookId).getTitle());
         const QIcon zimIcon = library->getBookIcon(bookId);
@@ -83,8 +89,18 @@ void MultiZimButton::updateDisplay()
 
     setDisabled(mp_buttonList->model()->rowCount() == 0);
 
+    int selectedRow = 0;
+    for (int i = 0; i < mp_buttonList->count(); i++)
+    {
+        if (mp_buttonList->item(i)->data(Qt::UserRole).toString() == prevSelectedId)
+        {
+            selectedRow = i;
+            break;
+        }
+    }
+
     mp_buttonList->scrollToTop();
-    mp_buttonList->setCurrentRow(0);
+    mp_buttonList->setCurrentRow(selectedRow);
 
     /* We set a maximum display height for list. Respect padding. */
     const int listHeight = itemHeight * std::min(7, mp_buttonList->count());
@@ -92,16 +108,81 @@ void MultiZimButton::updateDisplay()
     mp_buttonList->setFixedWidth(menu()->width());
 }
 
+void MultiZimButton::onBooksChanged()
+{
+    const auto library = KiwixApp::instance()->getLibrary();
+    if (!library)
+        return;
+
+    QString firstBookId;
+    QString firstBookTitle;
+    for (const auto& bookId : library->getBookIds())
+    {
+        if (!isBookAvailable(bookId))
+            continue;
+
+        const QString title = QString::fromStdString(library->getBookById(bookId).getTitle());
+        if (firstBookId.isEmpty() || title < firstBookTitle)
+        {
+            firstBookId = bookId;
+            firstBookTitle = title;
+        }
+    }
+
+    setDisabled(firstBookId.isEmpty());
+
+    const auto view = KiwixApp::instance()->getTabWidget()->currentWebView();
+    const QString activeZimId = view ? view->zimId() : QString();
+    if (!isBookAvailable(activeZimId))
+        m_currentZimId.clear();
+
+    if (isBookAvailable(activeZimId) && activeZimId != m_currentZimId)
+    {
+        m_currentZimId = activeZimId;
+        setSelectedZimId(activeZimId);
+    }
+    else if (!isBookAvailable(m_selectedZimId))
+    {
+        setSelectedZimId(isBookAvailable(activeZimId) ? activeZimId : firstBookId);
+    }
+}
+
+void MultiZimButton::onCurrentZimChanged()
+{
+    const auto view = KiwixApp::instance()->getTabWidget()->currentWebView();
+    const QString activeZimId = view ? view->zimId() : QString();
+    if (!isBookAvailable(activeZimId))
+    {
+        m_currentZimId.clear();
+        return;
+    }
+
+    if (activeZimId == m_currentZimId)
+        return;
+
+    m_currentZimId = activeZimId;
+    setSelectedZimId(activeZimId);
+}
+
+bool MultiZimButton::isBookAvailable(const QString& bookId) const
+{
+    const auto contentManager = KiwixApp::instance()->getContentManager();
+    return !bookId.isEmpty() && contentManager &&
+           contentManager->getBookState(bookId) == ContentManager::BookState::AVAILABLE_LOCALLY_AND_HEALTHY;
+}
+
+void MultiZimButton::setSelectedZimId(const QString& zimId)
+{
+    if (m_selectedZimId == zimId)
+        return;
+
+    m_selectedZimId = zimId;
+    emit selectedZimChanged();
+}
+
 QStringList MultiZimButton::getZimIds() const
 {
-    QStringList idList;
-    for (int row = 0; row < mp_buttonList->count(); row++)
-    {
-        const auto widget = getZimWidget(row);
-        if (widget && widget->getRadioButton()->isChecked())
-            idList.append(mp_buttonList->item(row)->data(Qt::UserRole).toString());
-    }
-    return idList;
+    return m_selectedZimId.isEmpty() ? QStringList() : QStringList{m_selectedZimId};
 }
 
 ZimItemWidget *MultiZimButton::getZimWidget(int row) const
@@ -114,6 +195,11 @@ void MultiZimButton::setItemZimWidget(QListWidgetItem *item,
                                       const QString &title, const QIcon &icon)
 {
     const auto zimWidget = new ZimItemWidget(title, icon);
+    const auto bookId = item->data(Qt::UserRole).toString();
+    connect(zimWidget->getRadioButton(), &QRadioButton::toggled, this, [=](bool checked){
+        if (checked)
+            setSelectedZimId(bookId);
+    });
     mp_radioButtonGroup->addButton(zimWidget->getRadioButton());
     mp_buttonList->setItemWidget(item, zimWidget);
 }

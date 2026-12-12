@@ -5,21 +5,23 @@
 #include "contentmanager.h"
 #include "tabbar.h"
 #include "mainwindow.h"
-#include "kiwix/downloader.h"
-#include <kiwix/kiwixserve.h>
+#include <kiwix/server.h>
 #include "kprofile.h"
 #include "settingsmanager.h"
 #include "translation.h"
 
 #include <QtSingleApplication>
 #include <QApplication>
+#include <QColor>
 #include <QErrorMessage>
+#include <QIcon>
 #include <QMessageBox>
 #include <QTranslator>
 #include <kiwix/name_mapper.h>
 
 #include <mutex>
 #include <iostream>
+#include <memory>
 
 typedef TabBar::TabType TabType;
 
@@ -94,7 +96,7 @@ public:
     SearchBar& getSearchBar() { return getMainWindow()->getTopWidget()->getSearchBar(); }
     QAction* getAction(Actions action);
     QString getLibraryDirectory() { return m_libraryDirectory; };
-    kiwix::Server* getLocalServer() { return &m_server; }
+    kiwix::Server* getLocalServer();
     SettingsManager* getSettingsManager() { return &m_settingsManager; };
     QString getText(const QString &key) { return m_translation.getText(key); };
     void setMonitorDir(const QString &dir);
@@ -112,6 +114,16 @@ public:
     void restoreTabs();
     void setupDirectoryMonitoring();
 
+    /**
+     * @brief Returns true when the effective UI theme is dark.
+     *
+     * "Dark" wins unconditionally when the user selected Dark.
+     * "System" delegates to QGuiApplication::styleHints() on Qt >= 6.5;
+     * it falls back to false (light) on older versions.
+     * "Light" always returns false.
+     */
+    bool isDarkTheme() const;
+
 public slots:
     void newTab();
     void openZimFile(const QString& zimfile="");
@@ -121,6 +133,7 @@ public slots:
     void handleItemsState(TabType);
     void updateNameMapper();
     void printVersions(std::ostream& out = std::cout);
+    void applyTheme(SettingsManager::Theme theme);
 
 protected:
     void createActions();
@@ -136,17 +149,54 @@ private:
     MainWindow* mp_mainWindow;
     QErrorMessage* mp_errorDialog;
     std::shared_ptr<kiwix::UpdatableNameMapper> mp_nameMapper;
-    kiwix::Server m_server;
+    std::unique_ptr<kiwix::Server> mp_server;
     Translation m_translation;
     QSettings* mp_session;
 
     QAction*     mpa_actions[MAX_ACTION];
+    // Icon names of the actions: one name, or the "on" and "off" names of a
+    // checkable action. Kept so that the icons can follow theme changes.
+    QMap<Actions, QStringList> m_actionIcons;
 
+    void updateActionIcons();
     void loadAndInstallTranslations(QTranslator& translator, const QString& filename, const QString& directory);
 };
 
 QString getFileContent(QString filePath);
 QString gt(const QString &key);
+/**
+ * @brief Returns a style sheet rendered for the effective theme.
+ *
+ * @param cssPath  Qt resource path of the style sheet template. The theme
+ *                 values come from resources/themes/<theme>.json, see
+ *                 renderStyleSheetTemplate() for the template syntax.
+ */
+QString themeAwareCss(const QString &cssPath);
+/**
+ * @brief Returns a style sheet template, given as a string, rendered for
+ *        the effective theme (see themeAwareCss()).
+ */
+QString themeAwareStyleSheet(const QString &styleSheetTemplate);
+/**
+ * @brief Returns a colour of the effective theme.
+ *
+ * @param name  Its name in resources/themes/<theme>.json, e.g. "ACCENT".
+ */
+QColor themeColor(const QString &name);
+/**
+ * @brief Returns the path of an icon for the effective theme.
+ *
+ * Icons are drawn for the light theme. A theme can recolour them with its
+ * ICON_COLORS (see resources/themes and recolorIcon()). The dark theme draws
+ * #000000 and #444444 in its text colour, makes #ffffff fills transparent
+ * and paints "white" fills, which hide parts of an icon, with its window
+ * background. Style sheets use the same icons: url("{{ICON_DIR}}/<name>.svg").
+ *
+ * @param name  Icon name, without directory or extension (e.g. "close").
+ * @return ":/icons/<name>.svg", or its recoloured copy.
+ */
+QString themeAwareIconPath(const QString &name);
+QIcon themeAwareIcon(const QString &name);
 #define _STR(...) # __VA_ARGS__
 #define STR(X) _STR(X)
 static QString version = STR(VERSION);

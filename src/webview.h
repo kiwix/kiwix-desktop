@@ -73,6 +73,7 @@ private slots:
     void onCurrentTitleChanged();
     void onHeadersReceived(const QString& headersJSONStr);
     void onNavigationRequested(const QString& url, const QString& anchor);
+    void updateBackgroundColor();
 
 private:
     void addHistoryItemAction(QMenu *menu, const QWebEngineHistoryItem &item, int n) const;

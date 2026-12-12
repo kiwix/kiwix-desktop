@@ -1,5 +1,7 @@
 #include "contentmanagerview.h"
 #include <QFile>
+#include <QOpenGLFunctions>
+#include <QOpenGLContext>
 #include "kiwixapp.h"
 #include "contentmanagerdelegate.h"
 #include <QLineEdit>
@@ -9,8 +11,23 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     : QOpenGLWidget(parent), mp_ui(new Ui::contentmanagerview)
 {
     mp_ui->setupUi(this);
+    mp_ui->m_view->setAccessibleName(gt("library"));
     mp_ui->m_view->setSortingEnabled(true);
-    mp_ui->m_view->setStyleSheet(getFileContent(":/css/_contentManager.css"));
+
+    // Ensure child widgets use stylesheet-defined background colors rather than
+    // inheriting the OS palette (which causes grey flashes on some platforms, e.g. Ubuntu).
+    mp_ui->stackedWidget->setAttribute(Qt::WA_StyledBackground, true);
+    mp_ui->contents->setAttribute(Qt::WA_StyledBackground, true);
+    mp_ui->loading->setAttribute(Qt::WA_StyledBackground, true);
+
+    auto applyStyle = [this]() {
+        mp_ui->m_view->setStyleSheet(themeAwareCss(":/css/_contentManager.css"));
+        mp_ui->m_view->viewport()->update();
+        this->update();
+    };
+    applyStyle();
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, [applyStyle](SettingsManager::Theme) { applyStyle(); });
     mp_ui->m_view->setContextMenuPolicy(Qt::CustomContextMenu);
     auto managerDelegate = new ContentManagerDelegate();
     mp_ui->m_view->setItemDelegate(managerDelegate);
@@ -23,16 +40,31 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     connect(mp_ui->m_view, &QTreeView::expanded, this, &ContentManagerView::onExpanded);
     connect(this, &ContentManagerView::sizeHintChanged, managerDelegate, &QStyledItemDelegate::sizeHintChanged);
 
-    // Needed to reveal the situation with downloads not being updated timely
-    // (due to aria2c becoming unresponsive when saving to slow storage)
+    // Repaint periodically so that the download speed of a download that has
+    // stopped receiving status updates changes to "---"
+    // (see DownloadState::getDownloadSpeed())
     QTimer *timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, [this]() { this->update(); });
+    connect(timer, &QTimer::timeout, [this]() { mp_ui->m_view->viewport()->update(); });
     timer->start(1000);
 }
 
 ContentManagerView::~ContentManagerView()
 {
 
+}
+
+void ContentManagerView::initializeGL()
+{
+}
+
+void ContentManagerView::paintGL()
+{
+    const QColor background = themeColor("PAGE_BACKGROUND");
+    QOpenGLFunctions *f = QOpenGLContext::currentContext() ? QOpenGLContext::currentContext()->functions() : nullptr;
+    if (f) {
+        f->glClearColor(background.redF(), background.greenF(), background.blueF(), 1.0f);
+        f->glClear(GL_COLOR_BUFFER_BIT);
+    }
 }
 
 void ContentManagerView::showLoader(bool show)

@@ -70,6 +70,7 @@ SearchBarLineEdit::SearchBarLineEdit(QWidget *parent) :
     */
     const QString ltrConversionChar(u8"\u200e");
     setPlaceholderText(ltrConversionChar + gt("search"));
+    setAccessibleName(gt("search"));
     setToolTip(gt("search"));
     m_completer.setCompletionMode(QCompleter::UnfilteredPopupCompletion);
     m_completer.setCaseSensitivity(Qt::CaseInsensitive);
@@ -85,7 +86,12 @@ SearchBarLineEdit::SearchBarLineEdit(QWidget *parent) :
     m_suggestionView->setItemDelegate(new SuggestionListDelegate(this));
     m_suggestionView->header()->setStretchLastSection(true);
     m_suggestionView->setRootIsDecorated(false);
-    m_suggestionView->setStyleSheet(getFileContent(":/css/popup.css"));
+    auto applyPopupStyle = [this]() {
+        m_suggestionView->setStyleSheet(themeAwareCss(":/css/popup.css"));
+    };
+    applyPopupStyle();
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, [applyPopupStyle](SettingsManager::Theme) { applyPopupStyle(); });
 
     const int contentHeight = HeaderSectionCSS::lineHeight;
     m_suggestionView->setIconSize(QSize(contentHeight, contentHeight));
@@ -94,6 +100,9 @@ SearchBarLineEdit::SearchBarLineEdit(QWidget *parent) :
        have to do this manually. We also sized header the same as items.
     */
     connect(&m_suggestionModel, &QAbstractListModel::modelReset, [=](){
+        if (m_suggestionModel.rowCount() == 0) {
+            return;
+        }
         /* +1 for header. */
         const int maxItem = m_completer.maxVisibleItems();
         const int count = std::min(m_suggestionModel.rowCount(), maxItem) + 1;
@@ -138,9 +147,16 @@ SearchBarLineEdit::SearchBarLineEdit(QWidget *parent) :
            Key_Return can be pressed during typing, where suggestions no longer
            match the text typed. Hence the suggestionsValid check.
          */
-        const bool suggestionsValid = m_suggestionsAreValidFor == m_searchbarInput;
-        if (!m_suggestionView->currentIndex().isValid() && suggestionsValid)
-            openCompletion(getDefaulSuggestionIndex());
+        const bool suggestionsValid = !m_suggestionsAreValidFor.isEmpty()
+                                      && m_suggestionsAreValidFor == m_searchbarInput;
+        if (!m_suggestionView->currentIndex().isValid()) {
+            if (suggestionsValid) {
+                openCompletion(getDefaulSuggestionIndex());
+            } else if (!mp_typingTimer->isActive() && !m_suggestionRequestPending
+                       && !m_searchbarInput.isEmpty() && this->text() == m_searchbarInput) {
+                updateCompletion();
+            }
+        }
     });
 
     auto app = KiwixApp::instance();
@@ -181,6 +197,23 @@ void SearchBarLineEdit::clearSuggestions()
 {
     m_suggestionModel.resetSuggestions();
     m_moreSuggestionsAreAvailable = false;
+    m_aboutToScrollPastEnd = false;
+}
+
+void SearchBarLineEdit::onSelectedZimChanged()
+{
+    const bool shouldRefresh = m_suggestionView->isVisible()
+        || (this->hasFocus() && (mp_typingTimer->isActive() || m_suggestionRequestPending));
+    mp_typingTimer->stop();
+    m_token++;
+    m_suggestionRequestPending = false;
+    m_suggestionsAreValidFor.clear();
+    if (shouldRefresh) {
+        updateCompletion();
+    } else {
+        clearSuggestions();
+        hideSuggestions();
+    }
 }
 
 void SearchBarLineEdit::on_currentTitleChanged(const QString& title)
@@ -213,10 +246,8 @@ void SearchBarLineEdit::focusInEvent( QFocusEvent* event)
                 this, QOverload<const QModelIndex &>::of(&SearchBarLineEdit::openCompletion),
                 Qt::UniqueConnection);
 
-        connect(&m_completer, QOverload<const QModelIndex &>::of(&QCompleter::highlighted), this,
-                [=](const QModelIndex &index){
-                    setText(index.isValid() ? index.data().toString() : m_searchbarInput);
-                },
+        connect(&m_completer, QOverload<const QModelIndex &>::of(&QCompleter::highlighted),
+                this, &SearchBarLineEdit::onSuggestionHighlighted,
                 Qt::UniqueConnection);
     }
     QLineEdit::focusInEvent(event);
@@ -236,13 +267,17 @@ void SearchBarLineEdit::focusOutEvent(QFocusEvent* event)
 void SearchBarLineEdit::updateCompletion()
 {
     mp_typingTimer->stop();
-    clearSuggestions();
+    m_token++;
+    m_suggestionRequestPending = false;
+    m_suggestionsAreValidFor.clear();
     const auto& multiZim = KiwixApp::instance()->getSearchBar().getMultiZimButton();
     if (multiZim.getZimIds().isEmpty() || m_searchbarInput.isEmpty()) {
+        clearSuggestions();
         hideSuggestions();
         return;
     }
-    m_token++;
+    m_moreSuggestionsAreAvailable = false;
+    m_aboutToScrollPastEnd = false;
     fetchSuggestions(&SearchBarLineEdit::onInitialSuggestions);
 }
 
@@ -317,6 +352,11 @@ void SearchBarLineEdit::openCompletion(const QModelIndex &index)
     }
 }
 
+void SearchBarLineEdit::onSuggestionHighlighted(const QModelIndex &index)
+{
+    setText(index.isValid() ? index.data().toString() : m_searchbarInput);
+}
+
 void SearchBarLineEdit::onInitialSuggestions(int)
 {
     if (m_returnPressed) {
@@ -340,16 +380,27 @@ void SearchBarLineEdit::onAdditionalSuggestions(int start)
 
 void SearchBarLineEdit::fetchSuggestions(NewSuggestionHandlerFuncPtr callback)
 {
-    const int start = m_suggestionModel.countOfRegularSuggestions();
+    const auto zimIds = KiwixApp::instance()->getSearchBar().getMultiZimButton().getZimIds();
+    if (zimIds.isEmpty()) {
+        return;
+    }
+    const bool replace = callback == &SearchBarLineEdit::onInitialSuggestions;
+    const int start = replace ? 0 : m_suggestionModel.countOfRegularSuggestions();
     const auto searchText = m_searchbarInput;
-    const auto suggestionWorker = new SuggestionListWorker(searchText, m_token, start, this);
+    m_suggestionRequestPending = true;
+    const auto suggestionWorker = new SuggestionListWorker(zimIds, searchText, m_token, start, this);
     connect(suggestionWorker, &SuggestionListWorker::searchFinished, this,
             [=] (const QList<SuggestionData>& suggestionList, int token) {
                 if (token != m_token) {
                     return;
                 }
 
-                m_suggestionModel.append(suggestionList);
+                m_suggestionRequestPending = false;
+                if (replace) {
+                    m_suggestionModel.resetSuggestions(suggestionList);
+                } else {
+                    m_suggestionModel.append(suggestionList);
+                }
                 m_suggestionsAreValidFor = searchText;
                 const int listSize = suggestionList.size();
                 const bool hasFullText = listSize > 0 && suggestionList.back().isFullTextSearchSuggestion();
@@ -422,7 +473,12 @@ SearchBar::SearchBar(QWidget *parent) :
 {
     QLabel* searchIconLabel = new QLabel;
     searchIconLabel->setObjectName("searchIcon");
-    searchIconLabel->setPixmap(QIcon(":/icons/search.svg").pixmap(QSize(27, 27)));
+    auto updateSearchIcon = [searchIconLabel]() {
+        searchIconLabel->setPixmap(themeAwareIcon("search").pixmap(QSize(27, 27)));
+    };
+    updateSearchIcon();
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            searchIconLabel, [updateSearchIcon](SettingsManager::Theme) { updateSearchIcon(); });
 
     setIconSize(QSize(32, 32));
 
@@ -435,7 +491,11 @@ SearchBar::SearchBar(QWidget *parent) :
             &SearchBarLineEdit::on_currentTitleChanged);
     connect(this, &SearchBar::currentTitleChanged, &m_bookmarkButton,
             &BookmarkButton::update_display);
+    connect(&m_multiZimButton, &MultiZimButton::selectedZimChanged, &m_searchBarLineEdit,
+            &SearchBarLineEdit::onSelectedZimChanged);
     connect(KiwixApp::instance()->getContentManager(),
             &ContentManager::booksChanged, &m_multiZimButton,
-            &MultiZimButton::updateDisplay);
+            &MultiZimButton::onBooksChanged);
+    connect(this, &SearchBar::currentTitleChanged, &m_multiZimButton,
+            &MultiZimButton::onCurrentZimChanged);
 }

@@ -13,7 +13,12 @@ LocalKiwixServer::LocalKiwixServer(QWidget *parent) :
     setWindowFlag(Qt::FramelessWindowHint, true);
     ui->setupUi(this);
 
-    setStyleSheet(getFileContent(":/css/localServer.css"));
+    auto applyStyle = [this]() {
+        setStyleSheet(themeAwareCss(":/css/localServer.css"));
+    };
+    applyStyle();
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, [applyStyle](SettingsManager::Theme) { applyStyle(); });
 
     mp_server = KiwixApp::instance()->getLocalServer();
     m_port = KiwixApp::instance()->getSettingsManager()->getKiwixServerPort();
@@ -45,8 +50,8 @@ LocalKiwixServer::LocalKiwixServer(QWidget *parent) :
     interfaces.push_front(QString(gt("ipv6")));
     interfaces.push_front(QString(gt("ipv4")));
     interfaces.push_front(QString(gt("all_ips")));
-    for (const auto &interface : interfaces) {
-        ui->IpChooser->addItem(interface);
+    for (const auto &ifc : interfaces) {
+        ui->IpChooser->addItem(ifc);
     }
     QString ipAddress = KiwixApp::instance()->getSettingsManager()->getKiwixServerIpAddress();
     if (ipAddress == "0.0.0.0") ipAddress = "ipv4";

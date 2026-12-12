@@ -1,6 +1,7 @@
 #include "readinglistbar.h"
 #include "ui_readinglistbar.h"
 #include "kiwixapp.h"
+#include "contentmanager.h"
 #include "zim/error.h"
 #include "zim/item.h"
 
@@ -16,6 +17,12 @@ ReadingListBar::ReadingListBar(QWidget *parent) :
 {
     ui->setupUi(this);
     ui->titleLabel->setText(gt("reading-list"));
+    auto updateIcons = [this]() {
+        ui->readingListMenuButton->setIcon(themeAwareIcon("more-vertical"));
+    };
+    updateIcons();
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, [updateIcons](SettingsManager::Theme) { updateIcons(); });
 
     connect(KiwixApp::instance()->getLibrary(), &Library::bookmarksChanged,
             this, &ReadingListBar::setupList);
@@ -54,16 +61,14 @@ ReadingListBar::~ReadingListBar()
 void ReadingListBar::setupList()
 {
     auto library = KiwixApp::instance()->getLibrary();
+    const auto contentManager = KiwixApp::instance()->getContentManager();
     auto bookmarks = library->getBookmarks();
     auto listWidget = ui->listWidget;
     listWidget->clear();
     for(auto& bookmark:bookmarks) {
         const auto zimId = QString::fromStdString(bookmark.getBookId());
-        try {
-            library->getArchive(zimId);
-        } catch (std::out_of_range& e) {
+        if (contentManager->getBookState(zimId) != ContentManager::BookState::AVAILABLE_LOCALLY_AND_HEALTHY)
             continue;
-        }
         new QListWidgetItem(
             library->getBookIcon(zimId),
             QString::fromStdString(bookmark.getTitle()),

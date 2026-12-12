@@ -6,5 +6,7 @@
         <file>css/messageBox.css</file>
         <file>css/contentmanagerside.css</file>
         <file>css/choiceBox.css</file>
+        <file>themes/light.json</file>
+        <file>themes/dark.json</file>
     </qresource>
 </RCC>

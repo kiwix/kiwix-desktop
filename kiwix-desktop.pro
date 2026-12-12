@@ -7,7 +7,7 @@
 lessThan(QT_MAJOR_VERSION, 6): error("Qt6 is required")
 
 QT       += core gui network
-QT       += webenginewidgets webchannel openglwidgets
+QT       += webenginewidgets webchannel openglwidgets quick
 QT       += printsupport
 qtHaveModule(texttospeech): QT += texttospeech
 
@@ -84,6 +84,7 @@ SOURCES += \
     src/main.cpp \
     src/mainwindow.cpp \
     src/kiwixapp.cpp \
+    src/stylesheettemplate.cpp \
     src/kprofile.cpp \
     src/blobbuffer.cpp \
     src/library.cpp \
@@ -98,6 +99,7 @@ SOURCES += \
     src/about.cpp \
     src/contentmanager.cpp \
     src/contentmanagerview.cpp \
+    src/contentmanagertreeview.cpp \
     src/tabbar.cpp \
     src/contentmanagerside.cpp \
     src/readinglistbar.cpp \
@@ -118,6 +120,7 @@ HEADERS += \
     src/contentmanagerheader.h \
     src/contentmanagermodel.h \
     src/contentmanagerview.h \
+    src/contentmanagertreeview.h \
     src/contenttypefilter.h \
     src/descriptionnode.h \
     src/downloadmanagement.h \
@@ -138,6 +141,7 @@ HEADERS += \
     src/translation.h \
     src/mainwindow.h \
     src/kiwixapp.h \
+    src/stylesheettemplate.h \
     src/kprofile.h \
     src/blobbuffer.h \
     src/library.h \
@@ -161,7 +165,6 @@ HEADERS += \
     src/localkiwixserver.h \
     src/fullscreenwindow.h \
     src/fullscreennotification.h \
-    src/menuproxystyle.h \
     src/zimview.h \
     src/portutils.h \
     src/css_constants.h \
@@ -201,7 +204,7 @@ static {
 
 unix {
   desktop_file.path = $$PREFIX/share/applications/
-  desktop_file.files = resources/org.kiwix.desktop
+  desktop_file.files = resources/org.kiwix.desktop.desktop
   INSTALLS += desktop_file
 
   metainfo_file.path = $$PREFIX/share/metainfo/
@@ -249,11 +252,11 @@ QMAKE_CFLAGS += $$PKGCONFIG_CFLAGS
 !win32 {
    LIBS += $$system(pkg-config --libs $$PKGCONFIG_OPTION $$DEPS_DEFINITION)
    LIBS += -ltorrent-rasterbar
-   QMAKE_CXXFLAGS += -DENABLE_LIBTORRENT
 }
 
 win32 {
   LIBS += $$system(python scripts/pkg-config-wrapper.py --libs $$PKGCONFIG_OPTION $$DEPS_DEFINITION)
+  LIBS += -llibtorrent-rasterbar -llibtry_signal -L"C:\Program Files\OpenSSL\lib\VC\x64\MD" -llibcrypto -llibssl
 }
 
 RESOURCES += \

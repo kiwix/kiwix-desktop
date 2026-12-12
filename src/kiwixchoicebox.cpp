@@ -18,8 +18,6 @@ KiwixChoiceBox::KiwixChoiceBox(QWidget *parent) :
     ui(new Ui::kiwixchoicebox)
 {
     ui->setupUi(this);
-    auto styleSheet = getFileContent(":/css/choiceBox.css");
-    this->setStyleSheet(styleSheet);
     ui->clearButton->setText(gt("clear"));
     ui->clearButton->setToolTip(gt("clear-filter"));
 
@@ -35,14 +33,25 @@ KiwixChoiceBox::KiwixChoiceBox(QWidget *parent) :
     choiceSelector->setVerticalScrollMode(QAbstractItemView::ScrollMode::ScrollPerPixel);
     choiceSelector->setFocusPolicy(Qt::FocusPolicy::NoFocus);
     choiceSelector->setVerticalScrollBarPolicy(Qt::ScrollBarPolicy::ScrollBarAlwaysOff);
-    choiceSelector->setStyleSheet(styleSheet);
     choiceSelector->setSelectionMode(QAbstractItemView::SelectionMode::MultiSelection);
 
+    // Apply theme-aware stylesheet to self and the detached dropdown.
+    auto applyStyle = [this]() {
+        auto styleSheet = themeAwareCss(":/css/choiceBox.css");
+        this->setStyleSheet(styleSheet);
+        choiceSelector->setStyleSheet(styleSheet);
+        ui->currentChoices->setStyleSheet(
+            themeAwareStyleSheet("#currentChoices{border: 1px solid {{BORDER}};}"));
+        searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{PLACEHOLDER_TEXT}};}"));
+    };
     currentChoicesLayout = new FlowLayout(ui->currentChoices, 4, 2, 2);
     searcher = new KiwixLineEdit();
     searcher->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     searcher->setFixedWidth(20);
     currentChoicesLayout->addWidget(searcher);
+    applyStyle();
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, [applyStyle](SettingsManager::Theme) { applyStyle(); });
     connect(choiceSelector, &QListWidget::itemPressed, this, [=](QListWidgetItem *item) {
         searcher->clear();
         if (item->isSelected()) {
@@ -53,7 +62,7 @@ KiwixChoiceBox::KiwixChoiceBox(QWidget *parent) :
     });
 
     connect(searcher, &QLineEdit::textChanged, [=](QString search) {
-        searcher->setStyleSheet("QLineEdit{color: #666;}");
+        searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{INPUT_TEXT}};}"));
         QFontMetrics fm = searcher->fontMetrics();
         auto w = fm.horizontalAdvance(search) + 20;
         if (w + 4 < ui->currentChoices->width()) {
@@ -76,7 +85,7 @@ KiwixChoiceBox::KiwixChoiceBox(QWidget *parent) :
     });
 
     choiceSelector->setVisible(false);
-    searcher->setStyleSheet("QLineEdit{color: #999;}");
+    searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{PLACEHOLDER_TEXT}};}"));
 
     connect(searcher, &KiwixLineEdit::focusedOut, [=]() {
         hideOptions();
@@ -129,15 +138,17 @@ void KiwixChoiceBox::hideOptions()
     if (choiceSelector->selectedItems().isEmpty()) {
         showPlaceholder();
     }
-    searcher->setStyleSheet("QLineEdit{color: #999;}");
+    searcher->setStyleSheet(themeAwareStyleSheet("QLineEdit{color: {{PLACEHOLDER_TEXT}};}"));
     choiceSelector->setVisible(false);
-    ui->currentChoices->setStyleSheet("#currentChoices{border: 1px solid #ccc;}");
+    ui->currentChoices->setStyleSheet(
+        themeAwareStyleSheet("#currentChoices{border: 1px solid {{BORDER}};}"));
     searcher->clearFocus();
 }
 
 void KiwixChoiceBox::showOptions()
 {
-    ui->currentChoices->setStyleSheet("#currentChoices{border: 2px solid #4e63ad;}");
+    ui->currentChoices->setStyleSheet(
+        themeAwareStyleSheet("#currentChoices{border: 2px solid {{FOCUS_BORDER}};}"));
     adjustSize();
     choiceSelector->setVisible(true);
     choiceSelector->raise();

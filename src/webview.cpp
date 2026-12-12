@@ -83,7 +83,12 @@ void WebView::applyCorrectZoomFactor() {
 WebView::WebView(QWidget *parent)
     : QWebEngineView(parent)
 {
+    setAccessibleName(gt("article-content"));
     setPage(new WebPage(this));
+    updateBackgroundColor();
+    connect(this, &QWebEngineView::urlChanged, this, &WebView::updateBackgroundColor);
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, &WebView::updateBackgroundColor);
     QObject::connect(this, &QWebEngineView::urlChanged, this, &WebView::onUrlChanged);
     connect(this->page(), &QWebEnginePage::linkHovered, this, [=] (const QString& url) {
         m_linkHovered = url;
@@ -103,6 +108,12 @@ WebView::WebView(QWidget *parent)
     });
 #endif
 
+    connect(this, &QWebEngineView::loadFinished, this, [this](bool ok) {
+        if (ok) {
+            setFocus(Qt::OtherFocusReason);
+        }
+    });
+
     const auto channel = new QWebChannel(this);
     const auto kiwixChannelObj = new KiwixWebChannelObject;
     page()->setWebChannel(channel, QWebEngineScript::UserWorld);
@@ -120,6 +131,16 @@ WebView::WebView(QWidget *parent)
 
 WebView::~WebView()
 {}
+
+void WebView::updateBackgroundColor()
+{
+    // A new tab shows nothing but the page background, which is white by
+    // default: give it the colour of the selected tab, so that they join.
+    // Behind a ZIM page keep the default white, which its own style sheet
+    // may rely on.
+    page()->setBackgroundColor(url().isEmpty() ? themeColor("SURFACE")
+                                               : QColor(Qt::white));
+}
 
 bool WebView::isWebActionEnabled(QWebEnginePage::WebAction webAction) const
 {
@@ -369,7 +390,7 @@ QMenu* WebView::createLinkContextMenu() {
         });
     } else {
         auto openLinkNewTab = new QAction(gt("open-link-new-tab"));
-        openLinkNewTab->setIcon(QIcon(":/icons/new-tab-icon.svg"));
+        openLinkNewTab->setIcon(themeAwareIcon("new-tab-icon"));
         menu->addAction(openLinkNewTab);
         connect(menu, &QObject::destroyed, openLinkNewTab, &QObject::deleteLater);
         connect(openLinkNewTab, &QAction::triggered, this, [=](bool checked) {

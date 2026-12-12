@@ -1,14 +1,21 @@
 #include <QtGlobal>
+#include <QGuiApplication>
 
 #include "kiwixapp.h"
 #include "useragent.h"
 
 #include <QCommandLineParser>
+#include <QQuickWindow>
 #include <iostream>
 #include <sstream>
 #ifdef Q_OS_WIN
     #include <kiwix/tools.h>
     #include <windows.h>
+#endif
+#ifdef Q_OS_LINUX
+    constexpr int LINUX_FD_SOFTLIMIT = 1024;
+    constexpr int LINUX_FD_HARDLIMIT = 4096;
+    #include <sys/resource.h>
 #endif
 #if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
   #include <QWebEngineUrlScheme>
@@ -35,6 +42,11 @@ bool wasAppStartedFromARemoteDrive()
 
 int main(int argc, char *argv[])
 {
+    qputenv("QT_ACCESSIBILITY", QByteArray("1"));
+#ifdef Q_OS_LINUX
+    qputenv("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", QByteArray("1"));
+#endif
+
 #ifdef Q_OS_WIN
     const bool appWasStartedFromARemoteDrive = wasAppStartedFromARemoteDrive();
     if ( appWasStartedFromARemoteDrive ) {
@@ -44,33 +56,54 @@ int main(int argc, char *argv[])
 	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", QByteArray("--no-sandbox"));
     }
 #endif
+#ifdef Q_OS_LINUX
+    rlimit limits;
+    if(getrlimit(RLIMIT_NOFILE, &limits) != -1)
+    {
+        /* Check for one of the primary causes of 'Too many open files' */
+        if(limits.rlim_cur < LINUX_FD_SOFTLIMIT)
+            qWarning("WARNING: Kiwix expected a minimum file descriptor soft-limit of %d, you have %d, Kiwix might not work properly. Set another user limit with ulimit.", LINUX_FD_SOFTLIMIT, static_cast<int>(limits.rlim_cur));
+        if(limits.rlim_max < LINUX_FD_HARDLIMIT)
+            qWarning("WARNING: Kiwix expected a minimum file descriptor hard-limit of %d, you have %d, Kiwix might not work properly. Set another user limit with ulimit.", LINUX_FD_HARDLIMIT, static_cast<int>(limits.rlim_max));
+    }
+#endif
+
+    QByteArray chromiumFlags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+    if (!chromiumFlags.contains("--force-renderer-accessibility")) {
+        if (!chromiumFlags.isEmpty()) {
+            chromiumFlags.append(' ');
+        }
+        chromiumFlags.append("--force-renderer-accessibility");
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", chromiumFlags);
+    }
 
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     // High DPI Scaling is enabled by default in Qt6. This attribute no longer exists in 6.0 and later
     QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
 #endif
 #if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
     QWebEngineUrlScheme scheme("zim");
+    scheme.setSyntax(QWebEngineUrlScheme::Syntax::Host);
+    QWebEngineUrlScheme::Flags schemeFlags =
+        QWebEngineUrlScheme::SecureScheme
+      | QWebEngineUrlScheme::LocalAccessAllowed
+      | QWebEngineUrlScheme::CorsEnabled;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     // Needed so the Fetch API / XHR can load zim:// resources (issue #1476).
     // FetchApiAllowed was introduced in Qt 6.6.
-    scheme.setSyntax(QWebEngineUrlScheme::Syntax::Host);
-    scheme.setFlags(QWebEngineUrlScheme::SecureScheme
-                  | QWebEngineUrlScheme::LocalAccessAllowed
-                  | QWebEngineUrlScheme::CorsEnabled
-                  | QWebEngineUrlScheme::FetchApiAllowed);
+    schemeFlags |= QWebEngineUrlScheme::FetchApiAllowed;
 #endif
+    scheme.setFlags(schemeFlags);
     QWebEngineUrlScheme::registerScheme(scheme);
 #endif
-
     // Share the desktop User-Agent with libkiwix so that the requests it makes
-    // on our behalf (book illustrations, downloads made through a Downloader)
-    // are identified as Kiwix Desktop too. This has to happen before the first
-    // Downloader is created, because aria2c receives the User-Agent when it is
-    // launched (see kiwix/libkiwix#1364).
+    // on our behalf (e.g. book illustrations) are identified as Kiwix Desktop
+    // too.
     shareUserAgentWithLibkiwix();
 
+    QGuiApplication::setDesktopFileName(QStringLiteral("org.kiwix.desktop"));
     KiwixApp a(argc, argv);
 
     QCommandLineParser parser;

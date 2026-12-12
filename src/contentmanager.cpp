@@ -85,7 +85,6 @@ ContentManager::ContentManager(Library* library)
     treeView->setColumnWidth(0, 70);
     treeView->setColumnWidth(5, 120);
     // TODO: set width for all columns based on viewport
-    treeView->setAllColumnsShowFocus(true);
 
     setCurrentLanguage(getSettingsManager()->getLanguageList());
     setCurrentCategoryFilter(getSettingsManager()->getCategoryList());
@@ -117,9 +116,7 @@ ContentManager::ContentManager(Library* library)
 
     connect(this, &DownloadManager::error, this, &ContentManager::handleError);
 
-    if ( DownloadManager::downloadingFunctionalityAvailable() ) {
-        startDownloadUpdaterThread();
-    }
+    startDownloadUpdaterThread();
 
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
             this, &ContentManager::asyncUpdateLibraryFromDir);
@@ -373,7 +370,7 @@ ContentManager::BookInfo ContentManager::getBookInfos(QString id, const QStringL
     const kiwix::Book* b = nullptr;
     try {
         b = &mp_library->getBookById(id);
-        if ( ! b->getDownloadId().empty() ) {
+        if ( ! mp_library->getBookDownloadId(id).empty() ) {
             // The book is still being downloaded and has been entered into the
             // local library for technical reasons only. Get the book info from
             // the remote library.
@@ -407,7 +404,7 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
 
     try {
         const kiwix::Book& b = mp_library->getBookById(bookId);
-        return b.getDownloadId().empty()
+        return mp_library->getBookDownloadId(bookId).empty()
              ? getStateOfLocalBook(b)
              : BookState::DOWNLOADING;
     } catch (...) {}
@@ -415,7 +412,7 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
     try {
         QMutexLocker locker(&remoteLibraryLocker);
         const kiwix::Book& b = mp_remoteLibrary->getBookById(bookId.toStdString());
-        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT).empty()
+        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET).empty()
              ? BookState::AVAILABLE_ONLINE
              : BookState::METADATA_ONLY;
     } catch (...) {}
@@ -478,17 +475,15 @@ void ContentManager::removeDownload(QString bookId)
 void ContentManager::downloadDisappeared(QString bookId)
 {
     removeDownload(bookId);
-    kiwix::Book bCopy;
     try {
-        bCopy = mp_library->getBookById(bookId);
+        mp_library->getBookById(bookId);
     } catch ( const std::out_of_range& ) {
         // If the download has disappeared as a result of some
         // obscure chain of events, the book may have disappeared too.
         return;
     }
 
-    bCopy.setDownloadId("");
-    mp_library->getKiwixLibrary()->addOrUpdateBook(bCopy);
+    mp_library->setBookDownloadId(bookId, "");
     mp_library->save();
     emit(mp_library->booksChanged());
 }
@@ -498,11 +493,11 @@ void ContentManager::downloadCompleted(QString bookId, QString path)
     removeDownload(bookId);
     kiwix::Book bCopy(mp_library->getBookById(bookId));
     bCopy.setPath(QDir::toNativeSeparators(path).toStdString());
-    bCopy.setDownloadId("");
     bCopy.setPathValid(true);
     // removing book url so that download link in kiwix-serve is not displayed.
     bCopy.setUrl(kiwix::Book::AcquisitionLinkKind::DIRECT, "");
     mp_library->getKiwixLibrary()->addOrUpdateBook(bCopy);
+    mp_library->setBookDownloadId(bookId, "");
     mp_library->save();
     mp_library->bookmarksChanged();
     if (!m_local) {
@@ -559,17 +554,10 @@ void ContentManager::startDownload(QString id)
     kiwix::Book book = getRemoteOrLocalBook(id);
     const auto downloadPath = getSettingsManager()->getDownloadDir();
     // downloadPath may be different from the value used in
-    // downloadBook(). This may happen in the following scenario:
-    //
-    // 1. aria2c is stuck because of having to save to
-    //    slow storage (and the fact that it is a single-threaded
-    //    application). This may result in startDownload() being
-    //    called with significant delay after downloadBook().
-    //
-    // 2. The user changes the download directory after starting
-    //    a download.
-    //
-    // That's why the checkThatBookCanBeDownloaded() check is repeated here.
+    // downloadBook() if the user changes the download directory after
+    // starting a download (startDownload() is executed asynchronously by the
+    // download updater thread). That's why the checkThatBookCanBeDownloaded()
+    // check is repeated here.
 
     std::string downloadId;
     try {
@@ -580,8 +568,8 @@ void ContentManager::startDownload(QString id)
         return;
     }
 
-    book.setDownloadId(downloadId);
     mp_library->addBookBeingDownloaded(book, downloadPath);
+    mp_library->setBookDownloadId(id, downloadId);
     mp_library->save();
     emit(oneBookChanged(id));
 }

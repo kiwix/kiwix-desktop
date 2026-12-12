@@ -1,4 +1,5 @@
 #include "klistwidgetitem.h"
+#include "kiwixapp.h"
 
 int KListWidgetItem::m_itemHeight = 35;
 
@@ -6,8 +7,6 @@ KListWidgetItem::KListWidgetItem(QString text)
     : QListWidgetItem (text)
 {
     setSizeHint(QSize(200, m_itemHeight));
-    setBackground(QColor("white"));
-    setForeground(QColor("#666666"));
 }
 
 void KListWidgetItem::disableHighlight()
@@ -36,6 +35,9 @@ QVariant KListWidgetItem::data(int role) const
         } else if (role == Qt::ForegroundRole) {
             v = QVariant::fromValue(QColor("white"));
         }
+    } else if (role == Qt::BackgroundRole || role == Qt::ForegroundRole) {
+        // Resolved at paint time so that the colors follow theme changes.
+        v = QVariant::fromValue(themeColor(role == Qt::BackgroundRole ? "SURFACE" : "CHOICE_TEXT"));
     }
     return v;
 }

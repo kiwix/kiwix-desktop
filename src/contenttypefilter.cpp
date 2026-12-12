@@ -11,16 +11,19 @@ ContentTypeFilter::ContentTypeFilter(QString name, QWidget *parent)
     m_states[Qt::PartiallyChecked] = gt("yes");
     m_states[Qt::Checked] = gt("no");
     setText(gt(m_name) + " : " + m_states[checkState()]);
-    setStyleSheet("* { color: #666666; }");
+    setStyleSheet(themeAwareStyleSheet("* { color: {{TEXT_SECONDARY}}; }"));
     #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
         connect(this, &QCheckBox::checkStateChanged, this, &ContentTypeFilter::onStateChanged);
     #else
         connect(this, &QCheckBox::stateChanged, this, &ContentTypeFilter::onStateChanged);
     #endif
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, [this](SettingsManager::Theme) { onStateChanged(static_cast<int>(checkState())); });
 }
 
 void ContentTypeFilter::onStateChanged(int state)
 {
     setText(gt(m_name) + " : " + m_states[static_cast<Qt::CheckState>(state)]);
-    setStyleSheet((state == 0) ? "*{color: #666666;}" : "*{font-weight: bold; color: black;}");
+    setStyleSheet(themeAwareStyleSheet((state == 0) ? "*{color: {{TEXT_SECONDARY}};}"
+                                                   : "*{font-weight: bold; color: {{TEXT}};}"));
 }
