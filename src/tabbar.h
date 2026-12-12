@@ -99,6 +99,7 @@ private:
     struct ClosedTab {
         QUrl url;
         int index;
+        QPointF scrollPosition;
     };
 
     QStackedWidget*     mp_stackedWidget;

@@ -333,10 +333,14 @@ void TabBar::closeTab(int index)
 
     // Save tab info before closing
     if (ZimView* zv = qobject_cast<ZimView*>(mp_stackedWidget->widget(index))) {
-        const QUrl url = zv->getWebView()->url();
+        WebView* webView = zv->getWebView();
+        const QUrl url = webView->url();
         // An empty new tab has nothing to reopen
         if (!url.isEmpty()) {
-            m_closedTabs.push({url, index});
+            // scrollPosition() is in zoomed pixels, window.scrollTo() takes
+            // CSS pixels
+            const QPointF scroll = webView->page()->scrollPosition() / webView->zoomFactor();
+            m_closedTabs.push({url, index, scroll});
             if (m_closedTabs.size() > MAX_CLOSED_TABS)
                 m_closedTabs.removeFirst();
             getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(true);
@@ -367,7 +371,17 @@ void TabBar::reopenClosedTab()
     getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(!m_closedTabs.isEmpty());
     // Other tabs may have been closed since: then open it at the end
     const int index = qMin(tab.index, realTabCount());
-    createNewTabAt(index, true)->getWebView()->setUrl(tab.url);
+    WebView* webView = createNewTabAt(index, true)->getWebView();
+    if (!tab.scrollPosition.isNull()) {
+        const QString script = QString("window.scrollTo(%1, %2);")
+                                   .arg(tab.scrollPosition.x())
+                                   .arg(tab.scrollPosition.y());
+        connect(webView, &QWebEngineView::loadFinished, webView, [webView, script](bool ok) {
+            if (ok)
+                webView->page()->runJavaScript(script);
+        }, Qt::SingleShotConnection);
+    }
+    webView->setUrl(tab.url);
 }
 
 void TabBar::onCurrentChanged(int index)
