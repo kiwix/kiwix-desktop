@@ -35,20 +35,22 @@ std::string getDirPath(const std::string& path)
     return f.absoluteDir().path().toStdString();
 }
 
-// Uses decimal (base 1000) units, like kiwix::beautifyFileSize() which
-// formats the size of the book shown next to these values.
+// Uses binary (base 1024) units with the IEC names (KiB, MiB, ...).
 QString beautifyBytesValue(double bytes)
 {
-    const QStringList units = {"bytes", "KB", "MB", "GB", "TB", "PB", "EB"};
+    const QStringList units = {"bytes", "KiB", "MiB", "GiB",
+                               "TiB", "PiB", "EiB"};
     int unitIndex = 0;
-    // 999.5 (rather than 1000) is the threshold, since such a value would be
-    // rounded to 1000 and shown by 'g' in scientific notation ("1e+03 KB").
-    while (bytes >= 999.5 && unitIndex < units.size() - 1) {
-        bytes /= 1000;
+    while (bytes >= 1024 && unitIndex < units.size() - 1) {
+        bytes /= 1024;
         unitIndex++;
     }
 
-    const auto preciseBytes = QString::number(bytes, 'g', 3);
+    // With 3 significant digits, 'g' switches to scientific notation
+    // (e.g. "1e+03 KiB") for values from 999.5 up to 1024.
+    const auto preciseBytes = bytes < 999.5
+                            ? QString::number(bytes, 'g', 3)
+                            : QString::number(bytes, 'f', 0);
     return preciseBytes + " " + units[unitIndex];
 }
 
