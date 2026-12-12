@@ -657,7 +657,7 @@ void TabBar::contextMenuEvent(QContextMenuEvent *event)
 {
     int tabIndex = tabAt(event->pos());
     if (tabIndex == -1) {  // Clicked outside tabs
-        QMenu menu;
+        QMenu menu(this);
         menu.addAction(KiwixApp::instance()->getAction(KiwixApp::ReopenClosedTabAction));
         menu.exec(event->globalPos());
     }
