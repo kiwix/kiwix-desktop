@@ -98,8 +98,7 @@ private:
 
 private:
     struct ClosedTab {
-        QString url;
-        QString title;
+        QUrl url;
     };
 
     QStackedWidget*     mp_stackedWidget = nullptr;
