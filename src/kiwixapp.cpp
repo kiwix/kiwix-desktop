@@ -91,7 +91,10 @@ void KiwixApp::init()
     setFont(QFont("Selawik"));
 
     mp_manager = new ContentManager(&m_library);
-    mp_manager->setLocal(!m_library.getBookIds().isEmpty());
+    kiwix::Filter localFilter;
+    localFilter.local(true);
+    localFilter.valid(true);
+    mp_manager->setLocal(!m_library.listBookIds(localFilter, kiwix::UNSORTED, true).isEmpty());
 
     auto icon = QIcon();
     icon.addFile(":/icons/kiwix-app-icons-square.svg");
