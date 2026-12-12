@@ -4,6 +4,7 @@
 #include <QTextToSpeech>
 #include <QFrame>
 #include <QLineEdit>
+#include <QLocale>
 
 namespace Ui {
 class TextToSpeechBar;
@@ -56,10 +57,13 @@ protected:
     void keyPressEvent(QKeyEvent *event);
 
 private:
-    QTextToSpeech m_speech;
     Ui::TextToSpeechBar *ui;
+    QTextToSpeech* m_speech;
+    QLocale m_locale;
     QVector<QVoice> m_voices;
     QString m_text;
+
+    void initSpeechEngine();
 };
 
 #endif // TEXTTOSPEECHMANAGER_H
