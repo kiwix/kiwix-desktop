@@ -250,8 +250,11 @@ QMAKE_CXXFLAGS += $$PKGCONFIG_CFLAGS
 QMAKE_CFLAGS += $$PKGCONFIG_CFLAGS
 
 !win32 {
+   LIBTORRENT_CFLAGS = $$system(pkg-config --cflags $$PKGCONFIG_OPTION libtorrent-rasterbar)
+   QMAKE_CXXFLAGS += $$LIBTORRENT_CFLAGS
+   QMAKE_CFLAGS += $$LIBTORRENT_CFLAGS
    LIBS += $$system(pkg-config --libs $$PKGCONFIG_OPTION $$DEPS_DEFINITION)
-   LIBS += -ltorrent-rasterbar
+   LIBS += $$system(pkg-config --libs $$PKGCONFIG_OPTION libtorrent-rasterbar)
 }
 
 win32 {
