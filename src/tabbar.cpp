@@ -323,11 +323,10 @@ void TabBar::closeTab(int index)
 
     // Save tab info before closing
     if (ZimView* zv = qobject_cast<ZimView*>(mp_stackedWidget->widget(index))) {
-        auto webView = zv->getWebView();
-        const QString url = webView->url().toString();
-        const QString title = webView->title();
-        if (!url.isEmpty() && !title.isEmpty()) {
-            m_closedTabs.push({url, title});
+        const QUrl url = zv->getWebView()->url();
+        // An empty new tab has nothing to reopen
+        if (!url.isEmpty()) {
+            m_closedTabs.push({url});
             getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(true);
         }
     }
@@ -354,7 +353,7 @@ void TabBar::reopenClosedTab()
 
     const ClosedTab tab = m_closedTabs.pop();
     getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(!m_closedTabs.isEmpty());
-    openUrl(QUrl(tab.url), true);
+    openUrl(tab.url, true);
 }
 
 void TabBar::onCurrentChanged(int index)
