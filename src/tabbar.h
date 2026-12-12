@@ -3,6 +3,7 @@
 
 #include <QTabBar>
 #include <QStackedWidget>
+#include <QStack>
 #include <memory>
 #include "webview.h"
 #include "zimview.h"
@@ -79,6 +80,7 @@ signals:
 
 public slots:
     void closeTab(int index);
+    void reopenClosedTab();
     void openHomePage();
     void openOrSwitchToSettingsTab();
     void reloadAllWebViews();
@@ -93,8 +95,14 @@ private:
     void setCloseTabButton(int index);
 
 private:
+    struct ClosedTab {
+        QString url;
+        QString title;
+    };
+
     QStackedWidget*     mp_stackedWidget;
     QScopedPointer<FullScreenWindow> m_fullScreenWindow;
+    QStack<ClosedTab>   m_closedTabs;
 
 private slots:
     void onTabMoved(int from, int to);
