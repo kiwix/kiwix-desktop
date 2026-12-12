@@ -317,7 +317,8 @@ QStringList TabBar::getTabZimIds() const
 
 void TabBar::closeTab(int index)
 {
-    // First and last tabs cannot be closed
+    // The first and last tabs (i.e. the library tab and the + (new tab) button)
+    // cannot be closed
     if (index <= 0 || index >= this->realTabCount())
         return;
 
