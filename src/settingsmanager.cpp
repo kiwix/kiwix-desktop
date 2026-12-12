@@ -1,11 +1,13 @@
 #include "settingsmanager.h"
 #include "kiwixapp.h"
+#include "opdsrequestmanager.h"
 #include <QDir>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <kiwix/tools.h>
 #include <QLocale>
 #include <QList>
+#include <QUrl>
 
 QString getDataDirectory()
 {
@@ -43,6 +45,67 @@ QString getSettingsConfPath()
 
 }
 
+QStringList SettingsManager::defaultCatalogFeeds()
+{
+    QStringList feeds;
+    feeds << OpdsRequestManager::getDefaultCatalogUrl();
+    return feeds;
+}
+
+QString SettingsManager::normalizeCatalogFeedUrl(const QString& feedUrl)
+{
+    const QString trimmedUrl = feedUrl.trimmed();
+    if (trimmedUrl.isEmpty()) {
+        return QString();
+    }
+
+    const QUrl url(trimmedUrl);
+    const QString scheme = url.scheme().toLower();
+    if (!url.isValid()
+        || (scheme != QStringLiteral("http") && scheme != QStringLiteral("https"))
+        || url.host().isEmpty()
+        || !url.userName().isEmpty()
+        || !url.password().isEmpty()
+        || !url.query().isEmpty()
+        || !url.fragment().isEmpty()) {
+        return QString();
+    }
+
+    QString path = url.path();
+    while (path.endsWith(QLatin1Char('/'))) {
+        path.chop(1);
+    }
+
+    // Accept both a catalog site root and a /catalog/<version> API root by
+    // storing the site root from which /catalog/v3 endpoints are derived.
+    const int catalogPathIndex = path.indexOf(QStringLiteral("/catalog/"));
+    if (catalogPathIndex >= 0) {
+        path = path.left(catalogPathIndex);
+    } else if (path == QStringLiteral("/catalog")) {
+        path.clear();
+    } else if (path.endsWith(QStringLiteral("/catalog"))) {
+        path.chop(QStringLiteral("/catalog").size());
+    }
+
+    QUrl normalizedUrl(url);
+    normalizedUrl.setPath(path);
+    normalizedUrl.setQuery(QString());
+    normalizedUrl.setFragment(QString());
+
+    const int port = normalizedUrl.port();
+    if ((scheme == QStringLiteral("https") && port == 443)
+        || (scheme == QStringLiteral("http") && port == 80)) {
+        normalizedUrl.setPort(-1);
+    }
+
+    return normalizedUrl.toString();
+}
+
+QStringList SettingsManager::getCatalogFeeds() const
+{
+    return m_catalogFeeds;
+}
+
 SettingsManager::SettingsManager(QObject *parent)
     : QObject(parent),
     m_settings(getSettingsConfPath(), QSettings::IniFormat),
@@ -56,7 +119,7 @@ SettingsView* SettingsManager::getView()
     if (m_view == nullptr) {
         auto view = new SettingsView();
         view->init(m_zoomFactor * 100, m_downloadDir, m_monitorDir,
-                   m_moveToTrash, m_reopenTab, m_theme);
+                   m_moveToTrash, m_reopenTab, m_theme, m_catalogFeeds);
         connect(view, &QObject::destroyed, this, [=]() { m_view = nullptr; });
         m_view = view;
     }
@@ -191,6 +254,26 @@ void SettingsManager::setContentType(FilterList contentTypeList)
     emit(contentTypeChanged(m_contentTypeList));
 }
 
+void SettingsManager::setCatalogFeeds(QStringList catalogFeeds)
+{
+    QStringList normalizedFeeds;
+    for (const QString& feed : catalogFeeds) {
+        const QString normalizedFeed = normalizeCatalogFeedUrl(feed);
+        if (!normalizedFeed.isEmpty()
+            && !normalizedFeeds.contains(normalizedFeed, Qt::CaseInsensitive)) {
+            normalizedFeeds << normalizedFeed;
+        }
+    }
+
+    if (normalizedFeeds == m_catalogFeeds) {
+        return;
+    }
+
+    m_catalogFeeds = normalizedFeeds;
+    m_settings.setValue("catalog/feeds", m_catalogFeeds);
+    emit(catalogFeedsChanged(m_catalogFeeds));
+}
+
 void SettingsManager::initSettings()
 {
     if(isPortableMode()) {
@@ -233,4 +316,17 @@ void SettingsManager::initSettings()
     setCategory(m_categoryList.filter(QRegularExpression(R"(^[^|]*$)")));
 
     m_contentTypeList = m_settings.value("contentType", {}).toList();
+
+    if (m_settings.contains(QStringLiteral("catalog/feeds"))) {
+        const QStringList storedFeeds = m_settings.value(QStringLiteral("catalog/feeds")).toStringList();
+        for (const QString& feed : storedFeeds) {
+            const QString normalizedFeed = normalizeCatalogFeedUrl(feed);
+            if (!normalizedFeed.isEmpty()
+                && !m_catalogFeeds.contains(normalizedFeed, Qt::CaseInsensitive)) {
+                m_catalogFeeds << normalizedFeed;
+            }
+        }
+    } else {
+        m_catalogFeeds = defaultCatalogFeeds();
+    }
 }
