@@ -12,8 +12,6 @@
 	},
 	"name": "Nederlands",
 	"error-title": "Fout",
-	"error-downloader-window-title": "Kan downloader niet aanmaken",
-	"error-downloader-launch-message": "Het is onmogelijk om de downloader te starten. Kiwix-desktop start wel, maar de downloadfuncties werken niet.",
 	"error-launch-server-message": "Er is een fout opgetreden!",
 	"error-archive": "Kan het archief niet ophalen",
 	"error-opening-file": "Er is een fout opgetreden bij het openen van het bestand.",

@@ -3,6 +3,7 @@
 		"authors": [
 			"Akmaie Ajam",
 			"Esiahaan",
+			"Exploraz",
 			"Farras",
 			"McDutchie",
 			"Penyuwangi",
@@ -11,8 +12,6 @@
 	},
 	"name": "Bahasa Indonesia",
 	"error-title": "Galat",
-	"error-downloader-window-title": "Tidak dapat membuat pengunduh",
-	"error-downloader-launch-message": "Tidak dapat meluncurkan pengunduh. Kiwix-desktop akan mulai tetapi semua fungsi pengunduhan tidak berfungsi.",
 	"error-launch-server-message": "Telah terjadi kesalahan!",
 	"error-archive": "Gagal memuat arsip",
 	"error-opening-file": "Ada kesalahan saat membuka berkas.",
@@ -120,6 +119,7 @@
 	"ok": "ok",
 	"no-filter": "tanpa filter",
 	"open-link-in-web-browser": "Buka pranala di peramban web",
+	"copy-link": "Salin pranala",
 	"open-link-new-tab": "Buka pranala di tab baru",
 	"download-dir-dialog-title": "Apakah Anda yakin ingin mengubah direktori unduhan?",
 	"download-dir-dialog-msg": "Jalur direktori unduhan baru akan menjadi: \n{{DIRECTORY}}",
@@ -194,5 +194,9 @@
 	"save-or-open-text": "Apa yang harus dilakukan Kiwix dengan berkas ini?",
 	"speed": "Kecepatan",
 	"increase-tts-speed": "Tingkatkan kecepatan TTS.",
-	"decrease-tts-speed": "Kurangi kecepatan TTS."
+	"decrease-tts-speed": "Kurangi kecepatan TTS.",
+	"theme": "Tema",
+	"theme-system": "Sistem",
+	"theme-light": "Terang",
+	"theme-dark": "Gelap"
 }

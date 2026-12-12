@@ -10,8 +10,6 @@
 	},
 	"name": "انگلیسی",
 	"error-title": "خطا",
-	"error-downloader-window-title": "ایجاد بارگیر ممکن نیست",
-	"error-downloader-launch-message": "اجرای بارگیر ممکن نیست. کیویکس دسکتاپ اجرا می‌شود، اما هیچ‌یک از قابلیت‌های بارگیری کار نخواهند کرد.",
 	"error-launch-server-message": "خطایی رخ داد!",
 	"error-archive": "ناتوان در دریافت بایگانی",
 	"error-opening-file": "هنگام باز کردن پرونده خطایی رخ داد.",

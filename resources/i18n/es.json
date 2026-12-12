@@ -20,8 +20,6 @@
 	},
 	"name": "Español",
 	"error-title": "Error",
-	"error-downloader-window-title": "No se puede crear el descargable",
-	"error-downloader-launch-message": "No se puede iniciar el descargable. Kiwix-desktop se iniciará pero ninguna función de descarga funcionará.",
 	"error-launch-server-message": "¡Ha ocurrido un error!",
 	"error-archive": "No se puede obtener el archivo",
 	"error-opening-file": "Ha habido un error al abrir el archivo.",
