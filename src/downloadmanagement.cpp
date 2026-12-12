@@ -35,16 +35,22 @@ std::string getDirPath(const std::string& path)
     return f.absoluteDir().path().toStdString();
 }
 
-QString convertToUnits(double bytes)
+// Uses binary (base 1024) units with the IEC names (KiB, MiB, ...).
+QString beautifyBytesValue(double bytes)
 {
-    QStringList units = {"bytes", "KB", "MB", "GB", "TB", "PB", "EB"};
+    const QStringList units = {"bytes", "KiB", "MiB", "GiB",
+                               "TiB", "PiB", "EiB"};
     int unitIndex = 0;
-    while (bytes >= 1024 && unitIndex < units.size()) {
+    while (bytes >= 1024 && unitIndex < units.size() - 1) {
         bytes /= 1024;
         unitIndex++;
     }
 
-    const auto preciseBytes = QString::number(bytes, 'g', 3);
+    // With 3 significant digits, 'g' switches to scientific notation
+    // (e.g. "1e+03 KiB") for values from 999.5 up to 1024.
+    const auto preciseBytes = bytes < 999.5
+                            ? QString::number(bytes, 'g', 3)
+                            : QString::number(bytes, 'f', 0);
     return preciseBytes + " " + units[unitIndex];
 }
 
@@ -74,8 +80,8 @@ void DownloadState::update(const DownloadInfo& info)
     const double percentage = completedBytes / info["totalLength"].toDouble();
 
     progress = QString::number(100 * percentage, 'g', 3).toDouble();
-    completedLength = convertToUnits(completedBytes);
-    downloadSpeed = convertToUnits(info["downloadSpeed"].toDouble()) + "/s";
+    completedLength = beautifyBytesValue(completedBytes);
+    downloadSpeed = beautifyBytesValue(info["downloadSpeed"].toDouble()) + "/s";
     if ( !isLateUpdateInfo(info) ) {
         status = getDownloadStatus(info["status"].toString());
     }
