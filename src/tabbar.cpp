@@ -180,8 +180,13 @@ void TabBar::setCloseTabButton(int index)
 
 ZimView* TabBar::createNewTab(bool setCurrent, bool nextToCurrentTab)
 {
-    auto tab = new ZimView(this, this);
     const int index = nextToCurrentTab ? currentIndex() + 1 : realTabCount();
+    return createNewTabAt(index, setCurrent);
+}
+
+ZimView* TabBar::createNewTabAt(int index, bool setCurrent)
+{
+    auto tab = new ZimView(this, this);
     mp_stackedWidget->insertWidget(index, tab);
     insertTab(index, "");
     setCloseTabButton(index);
@@ -331,7 +336,7 @@ void TabBar::closeTab(int index)
         const QUrl url = zv->getWebView()->url();
         // An empty new tab has nothing to reopen
         if (!url.isEmpty()) {
-            m_closedTabs.push({url});
+            m_closedTabs.push({url, index});
             if (m_closedTabs.size() > MAX_CLOSED_TABS)
                 m_closedTabs.removeFirst();
             getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(true);
@@ -360,7 +365,9 @@ void TabBar::reopenClosedTab()
 
     const ClosedTab tab = m_closedTabs.pop();
     getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(!m_closedTabs.isEmpty());
-    openUrl(tab.url, true);
+    // Other tabs may have been closed since: then open it at the end
+    const int index = qMin(tab.index, realTabCount());
+    createNewTabAt(index, true)->getWebView()->setUrl(tab.url);
 }
 
 void TabBar::onCurrentChanged(int index)

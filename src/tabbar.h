@@ -93,10 +93,12 @@ public slots:
 
 private:
     void setCloseTabButton(int index);
+    ZimView* createNewTabAt(int index, bool setCurrent);
 
 private:
     struct ClosedTab {
         QUrl url;
+        int index;
     };
 
     QStackedWidget*     mp_stackedWidget;
