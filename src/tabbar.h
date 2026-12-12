@@ -3,6 +3,7 @@
 
 #include <QTabBar>
 #include <QStackedWidget>
+#include <QStack>
 #include <memory>
 #include "webview.h"
 #include "zimview.h"
@@ -63,6 +64,7 @@ protected:
     void tabInserted(int index) override;
     void resizeEvent(QResizeEvent *) override;
     void tabLayoutChange() override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void adjustTabButtonPositions();
@@ -78,6 +80,7 @@ signals:
 
 public slots:
     void closeTab(int index);
+    void reopenClosedTab();
     void openHomePage();
     void openOrSwitchToSettingsTab();
     void reloadAllWebViews();
@@ -90,10 +93,18 @@ public slots:
 
 private:
     void setCloseTabButton(int index);
+    ZimView* createNewTabAt(int index, bool setCurrent);
 
 private:
+    struct ClosedTab {
+        QUrl url;
+        int index;
+        QPointF scrollPosition;
+    };
+
     QStackedWidget*     mp_stackedWidget;
     QScopedPointer<FullScreenWindow> m_fullScreenWindow;
+    QStack<ClosedTab>   m_closedTabs;
 
 private slots:
     void onTabMoved(int from, int to);

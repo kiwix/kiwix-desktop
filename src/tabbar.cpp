@@ -17,6 +17,10 @@ class QMenu;
 namespace
 {
 
+// The number of closed tabs that can be reopened. Enough to undo a series
+// of closes, while the list cannot grow without bound in a long session.
+const int MAX_CLOSED_TABS = 25;
+
 QAction* getAction(KiwixApp::Actions action) {
     return KiwixApp::instance()->getAction(action);
 }
@@ -42,6 +46,8 @@ TabBar::TabBar(QWidget *parent) :
             this, [=]() {
                 this->closeTab(currentIndex());
             });
+    connect(getAction(KiwixApp::ReopenClosedTabAction), &QAction::triggered,
+            this, &TabBar::reopenClosedTab);
     connect(getAction(KiwixApp::OpenHomePageAction), &QAction::triggered,
             this, &TabBar::openHomePage);
     connect(getAction(KiwixApp::SettingAction), &QAction::triggered,
@@ -174,8 +180,13 @@ void TabBar::setCloseTabButton(int index)
 
 ZimView* TabBar::createNewTab(bool setCurrent, bool nextToCurrentTab)
 {
-    auto tab = new ZimView(this, this);
     const int index = nextToCurrentTab ? currentIndex() + 1 : realTabCount();
+    return createNewTabAt(index, setCurrent);
+}
+
+ZimView* TabBar::createNewTabAt(int index, bool setCurrent)
+{
+    auto tab = new ZimView(this, this);
     mp_stackedWidget->insertWidget(index, tab);
     insertTab(index, "");
     setCloseTabButton(index);
@@ -320,6 +331,22 @@ void TabBar::closeTab(int index)
     if (index <= 0 || index >= this->realTabCount())
         return;
 
+    // Save tab info before closing
+    if (ZimView* zv = qobject_cast<ZimView*>(mp_stackedWidget->widget(index))) {
+        WebView* webView = zv->getWebView();
+        const QUrl url = webView->url();
+        // An empty new tab has nothing to reopen
+        if (!url.isEmpty()) {
+            // scrollPosition() is in zoomed pixels, window.scrollTo() takes
+            // CSS pixels
+            const QPointF scroll = webView->page()->scrollPosition() / webView->zoomFactor();
+            m_closedTabs.push({url, index, scroll});
+            if (m_closedTabs.size() > MAX_CLOSED_TABS)
+                m_closedTabs.removeFirst();
+            getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(true);
+        }
+    }
+
     if ( index == currentIndex() ) {
         setCurrentIndex(index + 1 == realTabCount() ? index - 1 : index + 1);
     }
@@ -333,6 +360,28 @@ void TabBar::closeTab(int index)
 
     KiwixApp::instance()->saveListOfOpenTabs();
     adjustTabButtonPositions();
+}
+
+void TabBar::reopenClosedTab()
+{
+    if (m_closedTabs.isEmpty())
+        return;
+
+    const ClosedTab tab = m_closedTabs.pop();
+    getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(!m_closedTabs.isEmpty());
+    // Other tabs may have been closed since: then open it at the end
+    const int index = qMin(tab.index, realTabCount());
+    WebView* webView = createNewTabAt(index, true)->getWebView();
+    if (!tab.scrollPosition.isNull()) {
+        const QString script = QString("window.scrollTo(%1, %2);")
+                                   .arg(tab.scrollPosition.x())
+                                   .arg(tab.scrollPosition.y());
+        connect(webView, &QWebEngineView::loadFinished, webView, [webView, script](bool ok) {
+            if (ok)
+                webView->page()->runJavaScript(script);
+        }, Qt::SingleShotConnection);
+    }
+    webView->setUrl(tab.url);
 }
 
 void TabBar::onCurrentChanged(int index)
@@ -628,5 +677,15 @@ void TabBar::reloadAllWebViews()
     for (int index = 0; index < mp_stackedWidget->count(); index++) {
         if (ZimView* zv = qobject_cast<ZimView*>(mp_stackedWidget->widget(index)))
             zv->getWebView()->reload();
+    }
+}
+
+void TabBar::contextMenuEvent(QContextMenuEvent *event)
+{
+    int tabIndex = tabAt(event->pos());
+    if (tabIndex == -1) {  // Clicked outside tabs
+        QMenu menu(this);
+        menu.addAction(getAction(KiwixApp::ReopenClosedTabAction));
+        menu.exec(event->globalPos());
     }
 }
