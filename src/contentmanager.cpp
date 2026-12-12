@@ -21,6 +21,8 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include "contentmanagerheader.h"
 #include <QDesktopServices>
+#include <QHash>
+#include <algorithm>
 
 #ifndef QT_NO_DEBUG
 #define DBGOUT(X) qDebug().nospace() << "DBG: " << X
@@ -813,25 +815,28 @@ QStringList ContentManager::getBookIds()
     if (m_categoryFilter != "")
         filter.category(m_categoryFilter.toStdString());
 
+    QStringList list;
     if (m_local) {
         filter.local(true);
         filter.valid(true);
-        return mp_library->listBookIds(filter, m_sortBy, m_sortOrderAsc);
+        list = mp_library->listBookIds(filter, m_sortBy, m_sortOrderAsc);
     } else {
         filter.remote(true);
         QMutexLocker locker(&remoteLibraryLocker);
         auto bookIds = mp_remoteLibrary->filter(filter);
         mp_remoteLibrary->sort(bookIds, m_sortBy, m_sortOrderAsc);
-        QStringList list;
         for(auto& bookId:bookIds) {
             list.append(QString::fromStdString(bookId));
         }
-        return list;
     }
+
+    applyCustomSort(list);
+    return list;
 }
 
 void ContentManager::setSortBy(const QString& sortBy, const bool sortOrderAsc)
 {
+    m_customSort = "";
     if (sortBy == "unsorted") {
         m_sortBy = kiwix::UNSORTED;
     } else if (sortBy == "title") {
@@ -840,9 +845,55 @@ void ContentManager::setSortBy(const QString& sortBy, const bool sortOrderAsc)
         m_sortBy = kiwix::SIZE;
     } else if (sortBy == "date") {
         m_sortBy = kiwix::DATE;
+    } else if (sortBy == "content_type" || sortBy == "status") {
+        // libkiwix cannot sort by these criteria: they depend on data only
+        // known to the desktop app (book tags and download state).
+        m_sortBy = kiwix::UNSORTED;
+        m_customSort = sortBy;
     }
     m_sortOrderAsc = sortOrderAsc;
     emit(booksChanged());
+}
+
+void ContentManager::applyCustomSort(QStringList& list)
+{
+    if (m_customSort == "status") {
+        // Group books by state: locally available first, then ongoing
+        // downloads, then everything else (e.g. only available online).
+        QHash<QString, int> priorities;
+        priorities.reserve(list.size());
+        for (const auto& bookId : list) {
+            switch (getBookState(bookId)) {
+            case BookState::AVAILABLE_LOCALLY_AND_HEALTHY:
+                priorities[bookId] = 0;
+                break;
+            case BookState::DOWNLOADING:
+            case BookState::DOWNLOAD_PAUSED:
+            case BookState::DOWNLOAD_ERROR:
+                priorities[bookId] = 1;
+                break;
+            default:
+                priorities[bookId] = 2;
+            }
+        }
+        std::stable_sort(list.begin(), list.end(),
+                         [&](const QString& a, const QString& b) {
+            const int result = priorities.value(a) - priorities.value(b);
+            return m_sortOrderAsc ? result < 0 : result > 0;
+        });
+    } else if (m_customSort == "content_type") {
+        QHash<QString, QString> tags;
+        tags.reserve(list.size());
+        for (const auto& bookId : list) {
+            const auto infos = getBookInfos(bookId, {"tags"});
+            tags[bookId] = infos.value("tags").toString();
+        }
+        std::stable_sort(list.begin(), list.end(),
+                         [&](const QString& a, const QString& b) {
+            const int result = tags.value(a).localeAwareCompare(tags.value(b));
+            return m_sortOrderAsc ? result < 0 : result > 0;
+        });
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
