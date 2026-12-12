@@ -17,6 +17,10 @@ class QMenu;
 namespace
 {
 
+// The number of closed tabs that can be reopened. Enough to undo a series
+// of closes, while the list cannot grow without bound in a long session.
+const int MAX_CLOSED_TABS = 25;
+
 QAction* getAction(KiwixApp::Actions action) {
     return KiwixApp::instance()->getAction(action);
 }
@@ -328,6 +332,8 @@ void TabBar::closeTab(int index)
         // An empty new tab has nothing to reopen
         if (!url.isEmpty()) {
             m_closedTabs.push({url});
+            if (m_closedTabs.size() > MAX_CLOSED_TABS)
+                m_closedTabs.removeFirst();
             getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(true);
         }
     }
