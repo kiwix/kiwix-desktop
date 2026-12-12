@@ -129,6 +129,9 @@ DownloadManager::DownloadManager(const Library* lib)
 {
     lt::settings_pack settings;
     settings.set_str(lt::settings_pack::user_agent, kiwixUserAgent().toStdString());
+    // By default libtorrent only sends the User-Agent with the first request
+    // of each web seed connection
+    settings.set_bool(lt::settings_pack::always_send_user_agent, true);
     m_libtorrentSession.apply_settings(settings);
 
     restoreDownloads();
