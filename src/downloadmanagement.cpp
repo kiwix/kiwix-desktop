@@ -2,8 +2,10 @@
 
 #include "kiwixapp.h"
 #include "kiwixmessagebox.h"
+#include "useragent.h"
 
 #include <libtorrent/magnet_uri.hpp>
+#include <libtorrent/settings_pack.hpp>
 
 #include <QStorageInfo>
 #include <QThread>
@@ -125,6 +127,13 @@ void DownloadState::changeState(Action action)
 DownloadManager::DownloadManager(const Library* lib)
     : mp_library(lib)
 {
+    lt::settings_pack settings;
+    settings.set_str(lt::settings_pack::user_agent, kiwixUserAgent().toStdString());
+    // By default libtorrent only sends the User-Agent with the first request
+    // of each web seed connection
+    settings.set_bool(lt::settings_pack::always_send_user_agent, true);
+    m_libtorrentSession.apply_settings(settings);
+
     restoreDownloads();
 }
 
