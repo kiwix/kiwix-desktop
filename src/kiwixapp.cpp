@@ -125,6 +125,15 @@ void KiwixApp::init()
 #endif
     connect(this, &QtSingleApplication::messageReceived, this, [=](const QString &message) {
         if (!message.isEmpty()) {
+            // The message comes from a second instance of the app (e.g. the
+            // user opened a ZIM file from the file manager while Kiwix was
+            // running in the background): bring the main window back to the
+            // foreground so that the newly opened content is visible.
+            if (mp_mainWindow->isMinimized())
+                mp_mainWindow->showNormal();
+            mp_mainWindow->show();
+            mp_mainWindow->raise();
+            mp_mainWindow->activateWindow();
             this->openZimFile(message);
         }
     });
