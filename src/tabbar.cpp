@@ -284,7 +284,8 @@ void TabBar::closeTabsByZimId(const QString &id)
     // read it) the library tab, so iteration could start from 1, however we
     // shouldn't try to save CPU cycles at the cost of the code breaking
     // should this comment indeed become outdated ;)
-    for (int i = 0 ; i < realTabCount() ; ++i ) {
+    // Iterate backwards since closing a tab shifts the tabs after it.
+    for (int i = realTabCount() - 1 ; i >= 0 ; --i ) {
         auto *zv = qobject_cast<ZimView*>(mp_stackedWidget->widget(i));
         if (zv && zv->getWebView()->zimId() == id) {
             closeTab(i);
