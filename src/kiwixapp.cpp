@@ -48,7 +48,7 @@ void KiwixApp::loadAndInstallTranslations(QTranslator& translator, const QString
 
 KiwixApp::KiwixApp(int& argc, char *argv[])
     : QtSingleApplication("kiwix-desktop", argc, argv),
-      m_profile(),
+      mp_profile(nullptr),
       m_library(),
       mp_manager(nullptr),
       mp_mainWindow(nullptr),
@@ -60,6 +60,7 @@ KiwixApp::KiwixApp(int& argc, char *argv[])
 
 void KiwixApp::init()
 {
+    mp_profile = std::make_unique<KProfile>();
     m_libraryDirectory = getDataDirectory();
     m_library.load(m_libraryDirectory);
     mp_nameMapper = std::make_shared<kiwix::UpdatableNameMapper>(m_library.getKiwixLibrary(), false);
