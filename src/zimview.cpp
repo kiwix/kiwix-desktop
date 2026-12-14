@@ -6,6 +6,8 @@
 
 #if defined(QT_TEXTTOSPEECH_LIB)
 #include "texttospeechbar.h"
+#include <kiwix/tools.h>
+#include <stdexcept>
 #endif
 
 ZimView::ZimView(TabBar *tabBar, QWidget *parent)
@@ -138,13 +140,35 @@ void ZimView::readSelectedText()
     mp_ttsBar->speechShow();
 }
 
+namespace
+{
+
+// QLocale doesn't know some ISO 639-3 macrolanguage codes, e.g. "nor" for
+// Norwegian. For those, fall back to the 2-letter code, but only if libkiwix
+// maps that code back to the same 3-letter code.
+QLocale localeFromIso3(const QString& iso3)
+{
+    const QLocale locale(iso3);
+    if (locale.language() != QLocale::C || iso3.size() != 3)
+        return locale;
+
+    const auto iso2 = iso3.chopped(1);
+    try {
+        if (kiwix::converta2toa3(iso2.toStdString()) == iso3.toStdString())
+            return QLocale(iso2);
+    } catch (const std::out_of_range&) {}
+    return locale;
+}
+
+} // unnamed namespace
+
 void ZimView::setSpeechLocaleByZimId(const QString& zimId)
 {
     try
     {
         const auto book = KiwixApp::instance()->getLibrary()->getBookById(zimId);
         const auto iso3 = QString::fromStdString(book.getLanguages().at(0));
-        mp_ttsBar->setLocale(QLocale(iso3));
+        mp_ttsBar->setLocale(localeFromIso3(iso3));
     } catch (...) { /* Blank */ }
 }
 #endif
