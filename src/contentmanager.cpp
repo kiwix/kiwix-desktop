@@ -518,6 +518,9 @@ void ContentManager::downloadCompleted(QString bookId, QString path)
     mp_library->bookmarksChanged();
     if (!m_local) {
         emit(oneBookChanged(bookId));
+        // Library::booksChanged isn't emitted here, so the local server
+        // has to be told about the new book explicitly.
+        KiwixApp::instance()->updateNameMapper();
     } else {
         emit(mp_library->booksChanged());
     }
@@ -1084,7 +1087,7 @@ void ContentManager::updateLibraryFromDir(QString dirPath)
     const auto countOfAddedZims = handleNewZimFiles(dirPath, zimsNotInLib);
     if (!removedZims.empty() || countOfAddedZims != 0) {
         mp_library->save();
-        emit(booksChanged());
+        emit(mp_library->booksChanged());
     }
 }
 
@@ -1095,7 +1098,7 @@ void ContentManager::handleZimFileInMonitoredDirDeferred(QString dir, QString fi
     m_knownZimsInDir[dir][fileName].status = MonitoredZimFileInfo::PROCESS_NOW;
     if ( handleZimFileInMonitoredDirLogged(dir, fileName) ) {
         mp_library->save();
-        emit(booksChanged());
+        emit(mp_library->booksChanged());
     }
 }
 
