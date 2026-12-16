@@ -9,6 +9,7 @@
 #include <iostream>
 #include <sstream>
 #ifdef Q_OS_WIN
+    #include <cstdio>
     #include <kiwix/tools.h>
     #include <windows.h>
 #endif
@@ -38,10 +39,39 @@ bool wasAppStartedFromARemoteDrive()
     // Last chance to identify as remote drive
     return GetDriveTypeA(exePath.substr(0, 3).c_str()) == DRIVE_REMOTE;
 }
+
+bool isStdHandleRedirected(DWORD stdHandleId)
+{
+    const HANDLE handle = GetStdHandle(stdHandleId);
+    if (!handle || handle == INVALID_HANDLE_VALUE)
+        return false;
+    return GetFileType(handle) != FILE_TYPE_UNKNOWN;
+}
+
+void attachParentConsole()
+{
+    const bool stdoutRedirected = isStdHandleRedirected(STD_OUTPUT_HANDLE);
+    const bool stderrRedirected = isStdHandleRedirected(STD_ERROR_HANDLE);
+    if (!AttachConsole(ATTACH_PARENT_PROCESS))
+        return;
+
+    FILE* fp = nullptr;
+    if (!stdoutRedirected) {
+        freopen_s(&fp, "CONOUT$", "w", stdout);
+        std::cout.clear();
+    }
+    if (!stderrRedirected) {
+        freopen_s(&fp, "CONOUT$", "w", stderr);
+        std::cerr.clear();
+    }
+}
 #endif
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+    attachParentConsole();
+#endif
     qputenv("QT_ACCESSIBILITY", QByteArray("1"));
 #ifdef Q_OS_LINUX
     qputenv("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", QByteArray("1"));
