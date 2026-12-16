@@ -25,24 +25,26 @@ void SuggestionListWorker::run()
     /* TODO: re-implement this after introducing the actual Multi-Zim. */
     const auto currentZimId = m_zimIds[0];
     try {
-        const auto archive = app->getLibrary()->getArchive(currentZimId);
+        const auto cachedSearcher = app->getLibrary()->getSuggestionSearcher(currentZimId);
         QUrl url;
         url.setScheme("zim");
         url.setHost(currentZimId + ".zim");
         auto prefix = m_text.toStdString();
-        auto suggestionSearcher = zim::SuggestionSearcher(*archive);
-        auto suggestionSearch = suggestionSearcher.suggest(prefix);
-        const auto suggestions = suggestionSearch.getResults(m_start, getFetchSize());
-        for (auto current : suggestions) {
-            QString path = QString("/") + QString::fromStdString(current.getPath());
-            url.setPath(path);
-            const auto text = QString::fromStdString(current.getTitle());
-            suggestionList.append({text, url});
+        {
+            QMutexLocker locker(&cachedSearcher->mutex);
+            auto suggestionSearch = cachedSearcher->searcher.suggest(prefix);
+            const auto suggestions = suggestionSearch.getResults(m_start, getFetchSize());
+            for (auto current : suggestions) {
+                QString path = QString("/") + QString::fromStdString(current.getPath());
+                url.setPath(path);
+                const auto text = QString::fromStdString(current.getTitle());
+                suggestionList.append({text, url});
+            }
         }
 
         // Propose fulltext search
         url.setPath("");
-        if (archive->hasFulltextIndex()) {
+        if (cachedSearcher->archive->hasFulltextIndex()) {
             // The host is used to determine the currentZimId
             // The content query item is used to know in which zim search (as for kiwix-serve)
             url.setHost(currentZimId + ".search");

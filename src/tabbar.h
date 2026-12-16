@@ -72,6 +72,7 @@ signals:
     void webActionEnabledChanged(QWebEnginePage::WebAction action, bool enabled);
     void tabDisplayed(TabType tabType);
     void currentTitleChanged(const QString& title);
+    void currentZimIdChanged();
     void tabRemovedSignal(int index);
     void tabInsertedSignal(int index);
     void sizeChanged();
