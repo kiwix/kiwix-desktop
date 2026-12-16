@@ -61,7 +61,7 @@ jobs:
       HOME: /home/runner
     runs-on: ubuntu-22.04
     container:
-      image: ghcr.io/kiwix/kiwix-build_ci_${{matrix.image_variant}}:2026-07-22
+      image: ghcr.io/kiwix/kiwix-build_ci_${{matrix.image_variant}}:2026-12-12
 
     steps:
       - name: Install dependencies
