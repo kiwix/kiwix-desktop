@@ -5,7 +5,7 @@
 #include <QModelIndex>
 #include <QVariant>
 #include <QIcon>
-#include "thumbnaildownloader.h"
+#include "minidownloader.h"
 #include "rownode.h"
 #include "downloadmanagement.h"
 #include <memory>
