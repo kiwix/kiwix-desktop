@@ -444,7 +444,7 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
     try {
         QMutexLocker locker(&remoteLibraryLocker);
         const kiwix::Book& b = mp_remoteLibrary->getBookById(bookId.toStdString());
-        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET).empty()
+        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT).empty()
              ? BookState::AVAILABLE_ONLINE
              : BookState::METADATA_ONLY;
     } catch (...) {}
@@ -593,10 +593,6 @@ void ContentManager::downloadBook(const QString &id)
     managerModel->setDownloadState(id, downloadState);
 
     const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT);
-    if ( url.empty() )
-        throw KiwixAppError(gt("download-unavailable"),
-                            gt("download-unavailable-text"));
-
     qInfo() << "Getting torrent file " << QString::fromStdString(url) << " ...";
     m_torrentFileDownloader.addDownload(QString::fromStdString(url), id);
 }

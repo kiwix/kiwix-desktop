@@ -206,8 +206,10 @@ namespace
 
 lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
 {
-    const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
-    lt::add_torrent_params params = lt::parse_magnet_uri(url);
+    lt::add_torrent_params params;
+    const auto qtBookId = QString::fromStdString(book.getId());
+    const auto torrentFile = DownloadManager::getTorrentFilePath(qtBookId);
+    params.ti = std::make_shared<lt::torrent_info>(torrentFile.toStdString());
     params.save_path = getDirPath(book.getPath());
     return params;
 }
@@ -372,7 +374,7 @@ void checkThatBookCanBeSaved(const kiwix::Book& book, QString targetDir)
 
 void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, const QString& downloadDirPath)
 {
-    if ( book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET).empty() )
+    if ( book.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT).empty() )
         throwDownloadUnavailableError();
 
     checkThatBookCanBeSaved(book, downloadDirPath);
@@ -380,10 +382,6 @@ void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, cons
 
 std::string DownloadManager::startDownload(const kiwix::Book& book)
 {
-    const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
-    if ( url.empty() )
-        throwDownloadUnavailableError();
-
     const QString bookId = QString::fromStdString(book.getId());
     try {
         const auto params = makeLibtorrentParams(book);
@@ -392,8 +390,8 @@ std::string DownloadManager::startDownload(const kiwix::Book& book)
         const auto torrentHash = toHexString(params.info_hashes.get_best());
         return LTPREFIX + torrentHash;
     } catch ( const std::exception& e ) {
-        std::cerr << "Failed to start the download of " << url << ": "
-                  << e.what() << std::endl;
+        std::cerr << "Failed to start the download of book " << book.getId()
+                  << ": " << e.what() << std::endl;
         throwDownloadUnavailableError();
     }
     return ""; // unreachable
