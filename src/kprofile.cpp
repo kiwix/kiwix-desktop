@@ -10,6 +10,8 @@
 #include <QWebEngineScriptCollection>
 #include <QDesktopServices>
 #include <QTemporaryFile>
+#include <QPointer>
+#include <QTimer>
 
 namespace
 {
@@ -133,6 +135,7 @@ void KProfile::downloadFinished()
 
 void KProfile::startDownload(QWebEngineDownloadRequest* download)
 {
+    const QPointer<QWebEnginePage> page = download->page();
     const auto res = showKiwixMessageBox(
                             gt("save-or-open"),
                             gt("save-or-open-text"),
@@ -143,13 +146,17 @@ void KProfile::startDownload(QWebEngineDownloadRequest* download)
 
     if (res == KiwixMessageBox::YesClicked) {
         saveFile(download);
-        return;
-    }
-    if (res == KiwixMessageBox::NoClicked) {
+    } else if (res == KiwixMessageBox::NoClicked) {
         openFile(download);
-        return;
+    } else {
+        download->cancel();
     }
-    download->cancel();
+
+    // When a link is opened in a new tab, the tab is created before it is
+    // known that the target will be downloaded, and nothing gets loaded in it.
+    // The page is still in use by the caller, hence the delay.
+    const auto tabBar = KiwixApp::instance()->getTabWidget();
+    QTimer::singleShot(0, tabBar, [=]() { tabBar->closeTabIfEmpty(page); });
 }
 
 void ExternalReqInterceptor::interceptRequest(QWebEngineUrlRequestInfo &info)
