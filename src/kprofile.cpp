@@ -109,8 +109,9 @@ void KProfile::openFile(WebEngineDownloadType* download)
         QString tempFilePath = tempFile.fileName();
         tempFile.close();
         setDownloadFilePath(download, tempFilePath);
-        connect(download, &DownloadFinishedSignal, [tempFilePath]() {
-            if(!QDesktopServices::openUrl(QUrl::fromLocalFile(tempFilePath)))
+        connect(download, &DownloadFinishedSignal, [=]() {
+            if (download->state() != WebEngineDownloadType::DownloadCompleted
+             || !QDesktopServices::openUrl(QUrl::fromLocalFile(tempFilePath)))
                 showInfoBox(gt("error-title"), gt("error-opening-file"), KiwixApp::instance()->getMainWindow());
         });
         download->accept();
@@ -130,12 +131,23 @@ void KProfile::saveFile(WebEngineDownloadType* download)
     }
 
     setDownloadFilePath(download, fileName);
-    connect(download, &DownloadFinishedSignal, this, &KProfile::downloadFinished);
+    connect(download, &DownloadFinishedSignal, this, [=]() {
+        downloadFinished(download);
+    });
     download->accept();
 }
 
-void KProfile::downloadFinished()
+void KProfile::downloadFinished(WebEngineDownloadType* download)
 {
+    // The finished signal is also emitted for downloads that failed.
+    if (download->state() != WebEngineDownloadType::DownloadCompleted) {
+        showInfoBox(gt("error-title"),
+                    gt("error-saving-file"),
+                    KiwixApp::instance()->getMainWindow()
+        );
+        return;
+    }
+
     showInfoBox(gt("download-finished"),
                 gt("download-finished-message"),
                 KiwixApp::instance()->getMainWindow()
