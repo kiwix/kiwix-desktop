@@ -6,6 +6,7 @@ class QMenu;
 #include "css_constants.h"
 #include <QAction>
 #include <QTimer>
+#include <QWebEngineHistory>
 #include <QWebEnginePage>
 #include <QToolButton>
 #include <QToolTip>
@@ -290,6 +291,26 @@ void TabBar::closeTabsByZimId(const QString &id)
         if (zv && zv->getWebView()->zimId() == id) {
             closeTab(i);
         }
+    }
+}
+
+void TabBar::closeTabIfEmpty(const QWebEnginePage *page)
+{
+    for (int i = realTabCount() - 1 ; i >= 0 ; --i ) {
+        auto *zv = qobject_cast<ZimView*>(mp_stackedWidget->widget(i));
+        if (!zv || zv->getWebView()->page() != page)
+            continue;
+
+        // url() can't be used here, it may already be set to the address that
+        // is being opened.
+        if (page->history()->currentItem().url().isEmpty()) {
+            // A new tab is inserted right after the one it was opened from,
+            // so go back there instead of to the next tab.
+            if (i == currentIndex())
+                setCurrentIndex(i - 1);
+            closeTab(i);
+        }
+        return;
     }
 }
 
