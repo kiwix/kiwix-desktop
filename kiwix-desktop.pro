@@ -78,7 +78,7 @@ SOURCES += \
     src/suggestionlistworker.cpp \
     src/suggestionlistmodel.cpp \
     src/suggestionlistdelegate.cpp \
-    src/thumbnaildownloader.cpp \
+    src/minidownloader.cpp \
     src/useragent.cpp \
     src/translation.cpp \
     src/main.cpp \
@@ -136,7 +136,7 @@ HEADERS += \
     src/suggestionlistworker.h \
     src/suggestionlistmodel.h \
     src/suggestionlistdelegate.h \
-    src/thumbnaildownloader.h \
+    src/minidownloader.h \
     src/useragent.h \
     src/translation.h \
     src/mainwindow.h \

@@ -167,6 +167,8 @@ public: // functions
         return m_downloads.value(bookId);
     }
 
+    static QString getTorrentFilePath(QString bookId);
+
 signals:
     void error(QString errSummary, QString errDetails);
     void downloadUpdated(QString bookId, const DownloadInfo& );
