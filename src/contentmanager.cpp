@@ -54,6 +54,14 @@ void openFileLocation(QString path, QWidget *parent = nullptr)
     }
 }
 
+void saveTorrentFile(QString bookId, QByteArray data)
+{
+    QFile file(DownloadManager::getTorrentFilePath(bookId));
+    file.open(QIODevice::WriteOnly|QIODevice::Truncate);
+    QDataStream out(&file);
+    out.writeRawData(data.constData(), data.size());
+}
+
 } // unnamed namespace
 
 ContentManager::ContentManager(Library* library)
@@ -122,6 +130,9 @@ ContentManager::ContentManager(Library* library)
 
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
             this, &ContentManager::asyncUpdateLibraryFromDir);
+
+    connect(&m_torrentFileDownloader, &MiniDownloader::downloadCompleted,
+            this, &ContentManager::torrentFileDownloadComplete);
 }
 
 void ContentManager::updateModel()
@@ -555,6 +566,31 @@ void ContentManager::downloadBook(const QString &id)
         return;
     }
 
+    const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT);
+    if ( url.empty() )
+        throw KiwixAppError(gt("download-unavailable"),
+                            gt("download-unavailable-text"));
+
+    qInfo() << "Getting torrent file " << QString::fromStdString(url) << " ...";
+    m_torrentFileDownloader.addDownload(QString::fromStdString(url), id);
+}
+
+void ContentManager::torrentFileDownloadComplete(QString id,
+                                                 QString url,
+                                                 QByteArray torrentFileData)
+{
+    const auto downloadPath = getSettingsManager()->getDownloadDir();
+
+    saveTorrentFile(id, torrentFileData);
+    qInfo() << "Obtained torrent file " << url;
+    kiwix::Book book = getRemoteOrLocalBook(id);
+    try {
+        DownloadManager::checkThatBookCanBeDownloaded(book, downloadPath);
+    } catch ( const KiwixAppError& err ) {
+        showErrorBox(err, mp_view);
+        return;
+    }
+
     mp_library->addBookBeingDownloaded(book, downloadPath);
     mp_library->save();
 
@@ -564,7 +600,7 @@ void ContentManager::downloadBook(const QString &id)
 }
 
 // This function is called asynchronously in a worker thread processing all
-// download operations. The call is initiated in downloadBook().
+// download operations. The call is initiated in torrentFileDownloadComplete().
 void ContentManager::startDownload(QString id)
 {
     kiwix::Book book = getRemoteOrLocalBook(id);
