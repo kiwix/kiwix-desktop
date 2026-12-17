@@ -1,4 +1,4 @@
-#include "thumbnaildownloader.h"
+#include "minidownloader.h"
 #include "useragent.h"
 #include <QNetworkRequest>
 #include <QNetworkReply>
