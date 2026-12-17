@@ -57,7 +57,7 @@ private: // functions
 private: // data
     ContentManager& m_contentMgr;
     std::shared_ptr<RowNode> rootNode;
-    mutable ThumbnailDownloader td;
+    mutable MiniDownloader thumbnailDownloader;
     QMap<QString, size_t> bookIdToRowMap;
     QMap<QString, QByteArray> m_iconMap;
 };

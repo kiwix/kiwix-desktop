@@ -6,35 +6,36 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 
-class ThumbnailDownloader : public QObject
+// A class for small/quick downloads
+class MiniDownloader : public QObject
 {
     Q_OBJECT
 
 public:
-    typedef QString ThumbnailId;
-    typedef QPair<ThumbnailId, QString> ThumbnailInfo;
+    typedef QString DownloadId;
+    typedef QPair<DownloadId, QString> DownloadInfo;
 
 public:
-    ThumbnailDownloader();
-    ~ThumbnailDownloader();
+    MiniDownloader();
+    ~MiniDownloader();
 
-    void addDownload(QString url, ThumbnailId index);
+    void addDownload(QString url, DownloadId downloadId);
     void startNextDownload();
     void clearQueue() { m_downloadQueue.clear(); }
 
 private:
-    void downloadThumbnail(ThumbnailInfo thumbnailInfo);
+    void download(DownloadInfo downloadInfo);
 
 signals:
-    void oneThumbnailDownloaded(ThumbnailId, QString, QByteArray);
+    void downloadCompleted(DownloadId, QString, QByteArray);
 
 private:
-    QQueue<ThumbnailInfo> m_downloadQueue;
+    QQueue<DownloadInfo> m_downloadQueue;
     QNetworkAccessManager manager;
     bool m_isDownloading = false;
 
 private slots:
-    void fileDownloaded(QNetworkReply *pReply, ThumbnailInfo thumbnailInfo);
+    void fileDownloaded(QNetworkReply *pReply, DownloadInfo downloadInfo);
 
 };
 

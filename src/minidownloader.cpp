@@ -5,46 +5,46 @@
 #include <QPixmap>
 #include <QIcon>
 
-ThumbnailDownloader::ThumbnailDownloader()
+MiniDownloader::MiniDownloader()
 {
-    connect(this, &ThumbnailDownloader::oneThumbnailDownloaded,
-            this, &ThumbnailDownloader::startNextDownload);
+    connect(this, &MiniDownloader::downloadCompleted,
+            this, &MiniDownloader::startNextDownload);
 }
 
-ThumbnailDownloader::~ThumbnailDownloader()
+MiniDownloader::~MiniDownloader()
 {
 }
 
-void ThumbnailDownloader::addDownload(QString url, ThumbnailId index)
+void MiniDownloader::addDownload(QString url, DownloadId downloadId)
 {
-    m_downloadQueue.append({index, url});
+    m_downloadQueue.append({downloadId, url});
     if (!m_isDownloading)
         startNextDownload();
 }
 
-void ThumbnailDownloader::startNextDownload()
+void MiniDownloader::startNextDownload()
 {
     if (m_downloadQueue.size() == 0) {
         m_isDownloading = false;
         return;
     }
     m_isDownloading = true;
-    downloadThumbnail(m_downloadQueue.takeFirst());
+    download(m_downloadQueue.takeFirst());
 }
 
-void ThumbnailDownloader::downloadThumbnail(ThumbnailInfo thumbnailInfo)
+void MiniDownloader::download(DownloadInfo downloadInfo)
 {
-    QNetworkRequest req(thumbnailInfo.second);
+    QNetworkRequest req(downloadInfo.second);
     req.setHeader(QNetworkRequest::UserAgentHeader, kiwixUserAgent());
     auto reply = manager.get(req);
     connect(reply, &QNetworkReply::finished, this, [=](){
-        fileDownloaded(reply, thumbnailInfo);
+        fileDownloaded(reply, downloadInfo);
     });
 }
 
-void ThumbnailDownloader::fileDownloaded(QNetworkReply *pReply, ThumbnailInfo thumbnailInfo)
+void MiniDownloader::fileDownloaded(QNetworkReply *pReply, DownloadInfo downloadInfo)
 {
     auto downloadedData = pReply->readAll();
-    emit oneThumbnailDownloaded(thumbnailInfo.first, thumbnailInfo.second, downloadedData);
+    emit downloadCompleted(downloadInfo.first, downloadInfo.second, downloadedData);
     pReply->deleteLater();
 }
