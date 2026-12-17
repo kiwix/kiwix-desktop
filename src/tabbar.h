@@ -49,6 +49,7 @@ public:
     virtual QSize tabSizeHint(int index) const;
     void openFindInPageBar();
     void closeTabsByZimId(const QString &id);
+    void closeTabIfEmpty(const QWebEnginePage *page);
     QStringList getTabUrls() const;
     QStringList getTabZimIds() const;
 
