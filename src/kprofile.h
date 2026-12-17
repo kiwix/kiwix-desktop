@@ -26,7 +26,7 @@ signals:
 
 private slots:
     void startDownload(WebEngineDownloadType*);
-    void downloadFinished();
+    void downloadFinished(WebEngineDownloadType*);
     void saveFile(WebEngineDownloadType*);
     void openFile(WebEngineDownloadType*);
 };
