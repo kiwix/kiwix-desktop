@@ -8,6 +8,7 @@
 #include "contenttypefilter.h"
 #include "contentmanagermodel.h"
 #include "downloadmanagement.h"
+#include "minidownloader.h"
 
 class ContentManager : public DownloadManager
 {
@@ -172,6 +173,9 @@ private: // functions
     QString getRemoteLibraryUrl() const;
 
     void startDownload(QString bookId) override;
+    void torrentFileDownloadComplete(QString bookId,
+                                     QString url,
+                                     QByteArray torrentFileData);
     void removeDownload(QString bookId);
     void downloadDisappeared(QString bookId);
     void downloadCompleted(QString bookId, QString path);
@@ -197,6 +201,7 @@ private: // data
     QFileSystemWatcher m_watcher;
     QMutex m_updateFromDirMutex;
     QMap<QString, ZimFileName2InfoMap> m_knownZimsInDir;
+    MiniDownloader m_torrentFileDownloader;
 };
 
 #endif // CONTENTMANAGER_H

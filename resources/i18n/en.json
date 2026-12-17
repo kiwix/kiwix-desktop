@@ -123,6 +123,8 @@
     "invalid-port":"Invalid port",
     "zim-open-fail-title":"Invalid file",
     "zim-open-fail-text":"The ZIM file <b>{{ZIM}}</b> cannot be opened properly. It will be removed from your library.",
+    "no-such-directory": "No such directory:\n{{PATH}}",
+    "failed-to-save-file": "Failed to save file:\n{{PATH}}",
     "monitor-dir-dialog-title":"Are you sure you want to change the monitor directory?",
     "monitor-dir-dialog-msg":"The new monitor directory path will be:\n{{DIRECTORY}}",
     "monitor-clear-dir-dialog-title":"Are you sure you want to clear the monitor directory?",

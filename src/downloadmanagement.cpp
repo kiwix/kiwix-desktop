@@ -452,3 +452,30 @@ void DownloadManager::removeDownload(QString bookId)
     }
     m_downloads.remove(bookId);
 }
+
+namespace
+{
+
+QString getTorrentFileDir()
+{
+    // XXX: Here getDataDirectory() returns a different value from
+    // XXX: the one obtained for m_libraryDirectory in kiwixapp.cpp
+    // XXX: (because the application name is changed later on)
+    // const QDir dataDir(getDataDirectory());
+    const QDir dataDir(KiwixApp::instance()->getLibraryDirectory());
+    const auto torrentFileDir = dataDir.absoluteFilePath("torrent_files");
+    if ( !QDir().mkpath(torrentFileDir) ) {
+        auto errorText = gt("no-such-directory");
+        errorText = errorText.replace("{{PATH}}", torrentFileDir);
+        throw KiwixAppError(gt("error-title"), errorText);
+    }
+    return torrentFileDir;
+}
+
+} // unnamed namespace
+
+QString DownloadManager::getTorrentFilePath(QString bookId)
+{
+    const QDir dir(getTorrentFileDir());
+    return dir.filePath(bookId + ".torrent");
+}
