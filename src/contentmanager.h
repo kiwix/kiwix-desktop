@@ -154,6 +154,8 @@ private: // functions
     void updateModel();
     void setCategories();
     void setLanguages();
+    void fetchRemoteCategories();
+    void fetchRemoteLanguages();
     QStringSet getLibraryZims(QString dirPath) const;
     void asyncUpdateLibraryFromDir(QString dir);
     void updateLibraryFromDir(QString dir);
@@ -190,6 +192,12 @@ private: // data
     bool m_sortOrderAsc = true;
     LanguageList m_languages;
     QStringList m_categories;
+    LanguageList m_remoteLanguages;
+    QStringList m_remoteCategories;
+    bool m_remoteLanguagesLoaded = false;
+    bool m_remoteCategoriesLoaded = false;
+    bool m_remoteLanguagesFetching = false;
+    bool m_remoteCategoriesFetching = false;
 
     ContentManagerModel *managerModel;
     QMutex remoteLibraryLocker;
