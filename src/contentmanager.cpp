@@ -123,13 +123,19 @@ ContentManager::ContentManager(Library* library)
     connect(this, &ContentManager::booksChanged, this, [=]() {
         updateModel();
         setCategories();
-        setLanguages();
+        if (m_local) {
+            setLanguages();
+        }
     });
     connect(&m_remoteLibraryManager, &OpdsRequestManager::requestReceived, this, &ContentManager::updateRemoteLibrary);
     connect(mp_view->getView(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(onCustomContextMenu(const QPoint &)));
     connect(this, &ContentManager::pendingRequest, mp_view, &ContentManagerView::showLoader);
     connect(treeView, &QTreeView::doubleClicked, this, &ContentManager::openBookWithIndex);
     connect(&m_remoteLibraryManager, &OpdsRequestManager::languagesReceived, this, &ContentManager::updateLanguages);
+    connect(&m_remoteLibraryManager, &OpdsRequestManager::languagesFetchFailed, this, [=]() {
+        // TODO: consider retrying failed fetch automatically
+        m_remoteLanguagesStatus = RemoteContentStatus::INVALID;
+    });
     connect(&m_remoteLibraryManager, &OpdsRequestManager::categoriesReceived, this, &ContentManager::updateCategories);
     setCategories();
     setLanguages();
@@ -271,6 +277,9 @@ void ContentManager::setLocal(bool local) {
     m_local = local;
     emit(filterParamsChanged());
     setCategories();
+    if (!m_local) {
+        fetchRemoteLanguages();
+    }
     setLanguages();
 }
 
@@ -300,18 +309,36 @@ void ContentManager::setCategories()
     m_remoteLibraryManager.getCategoriesFromOpds();
 }
 
+namespace {
+
+ContentManager::LanguageList getBookLanguages(const Library& library)
+{
+    ContentManager::LanguageList languages;
+    const auto languageData = library.getKiwixLibrary()->getBooksLanguages();
+    for (const auto& language : languageData) {
+        const auto langCode = QString::fromStdString(language);
+        const auto selfName = QString::fromStdString(kiwix::getLanguageSelfName(language));
+        languages.push_back({selfName, langCode});
+    }
+    return languages;
+}
+
+} // unnamed namespace
+
+ContentManager::LanguageList ContentManager::getLanguages() const
+{
+    return m_local ? getBookLanguages(*mp_library) : m_remoteLanguages;
+}
+
 void ContentManager::setLanguages()
 {
-    LanguageList languages;
-    if (m_local) {
-        auto languageData = mp_library->getKiwixLibrary()->getBooksLanguages();
-        for (auto language : languageData) {
-            auto langCode = QString::fromStdString(language);
-            auto selfName = QString::fromStdString(kiwix::getLanguageSelfName(language));
-            languages.push_back({selfName, langCode});
-        }
-        m_languages = languages;
-        emit(languagesLoaded(m_languages));
+    emit(languagesLoaded(getLanguages()));
+}
+
+void ContentManager::fetchRemoteLanguages()
+{
+    auto expected = RemoteContentStatus::INVALID;
+    if (!m_remoteLanguagesStatus.compare_exchange_strong(expected, RemoteContentStatus::FETCHING)) {
         return;
     }
     m_remoteLibraryManager.getLanguagesFromOpds();
@@ -860,6 +887,7 @@ void ContentManager::updateLibrary() {
         emit(booksChanged());
         return;
     }
+    fetchRemoteLanguages();
     try {
         emit(pendingRequest(true));
         m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter);
@@ -885,8 +913,11 @@ void ContentManager::updateLanguages(const QString& content) {
         auto title = QString::fromStdString(language.second);
         tempLanguages.push_back({title, code});
     }
-    m_languages = tempLanguages;
-    emit(languagesLoaded(m_languages));
+    m_remoteLanguages = tempLanguages;
+    m_remoteLanguagesStatus = RemoteContentStatus::LOADED;
+    if (!m_local) {
+        emit(languagesLoaded(m_remoteLanguages));
+    }
 }
 
 void ContentManager::updateCategories(const QString& content) {;

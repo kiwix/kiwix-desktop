@@ -54,7 +54,7 @@ public:
     void removeBookmark(const QString& zimId, const QString& url);
     bool readBookMarksFile(const std::string& filename);
     void save();
-    kiwix::LibraryPtr getKiwixLibrary() { return mp_library; }
+    kiwix::LibraryPtr getKiwixLibrary() const { return mp_library; }
 public slots:
     const kiwix::Book& getBookById(QString id) const;
 
