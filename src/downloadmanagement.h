@@ -58,6 +58,7 @@ class DownloadState
 {
 public: // types
     enum Action {
+        CREATE,
         UPDATE,
         START,
         PAUSE,

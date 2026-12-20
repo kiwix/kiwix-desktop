@@ -558,9 +558,10 @@ void ContentManager::downloadBook(const QString &id)
     mp_library->addBookBeingDownloaded(book, downloadPath);
     mp_library->save();
 
-    DownloadManager::addRequest(DownloadState::START, id);
+    DownloadManager::addRequest(DownloadState::CREATE, id);
     const auto downloadState = DownloadManager::getDownloadState(id);
     managerModel->setDownloadState(id, downloadState);
+    DownloadManager::addRequest(DownloadState::START, id);
 }
 
 // This function is called asynchronously in a worker thread processing all
