@@ -28,6 +28,7 @@ private:
 
 signals:
     void downloadCompleted(DownloadId, QString, QByteArray);
+    void downloadFailed(DownloadId, QString);
 
 private:
     QQueue<DownloadInfo> m_downloadQueue;

@@ -9,6 +9,8 @@ MiniDownloader::MiniDownloader()
 {
     connect(this, &MiniDownloader::downloadCompleted,
             this, &MiniDownloader::startNextDownload);
+    connect(this, &MiniDownloader::downloadFailed,
+            this, &MiniDownloader::startNextDownload);
 }
 
 MiniDownloader::~MiniDownloader()
@@ -44,7 +46,11 @@ void MiniDownloader::download(DownloadInfo downloadInfo)
 
 void MiniDownloader::fileDownloaded(QNetworkReply *pReply, DownloadInfo downloadInfo)
 {
-    auto downloadedData = pReply->readAll();
-    emit downloadCompleted(downloadInfo.first, downloadInfo.second, downloadedData);
+    if ( pReply->error() == QNetworkReply::NoError ) {
+        auto downloadedData = pReply->readAll();
+        emit downloadCompleted(downloadInfo.first, downloadInfo.second, downloadedData);
+    } else {
+        emit downloadFailed(downloadInfo.first, downloadInfo.second);
+    }
     pReply->deleteLater();
 }

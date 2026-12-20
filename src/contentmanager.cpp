@@ -152,6 +152,9 @@ ContentManager::ContentManager(Library* library)
 
     connect(&m_torrentFileDownloader, &MiniDownloader::downloadCompleted,
             this, &ContentManager::torrentFileDownloadComplete);
+
+    connect(&m_torrentFileDownloader, &MiniDownloader::downloadFailed,
+            this, &ContentManager::torrentFileDownloadFailed);
 }
 
 void ContentManager::updateModel()
@@ -610,6 +613,16 @@ void ContentManager::torrentFileDownloadComplete(QString id,
         DownloadManager::addRequest(DownloadState::CANCEL, id);
         emit error(err.summary(), err.details());
     }
+}
+
+void ContentManager::torrentFileDownloadFailed(QString id, QString url)
+{
+    qInfo() << "Failed to obtain torrent file " << url;
+    DownloadManager::addRequest(DownloadState::CANCEL, id);
+
+    auto errorText = gt("failed-to-fetch-torrent-file");
+    errorText = errorText.replace("{{URL}}", url);
+    emit error(gt("error-title"), errorText);
 }
 
 // This function is called asynchronously in a worker thread processing all

@@ -176,6 +176,7 @@ private: // functions
     void torrentFileDownloadComplete(QString bookId,
                                      QString url,
                                      QByteArray torrentFileData);
+    void torrentFileDownloadFailed(QString id, QString url);
     void removeDownload(QString bookId);
     void downloadDisappeared(QString bookId);
     void downloadCompleted(QString bookId, QString path);
