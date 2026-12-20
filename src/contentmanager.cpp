@@ -567,24 +567,15 @@ void ContentManager::downloadBook(const QString &id)
 // download operations. The call is initiated in downloadBook().
 void ContentManager::startDownload(QString id)
 {
-    kiwix::Book book = getRemoteOrLocalBook(id);
-    const auto downloadPath = getSettingsManager()->getDownloadDir();
-    // downloadPath may be different from the value used in
-    // downloadBook() if the user changes the download directory after
-    // starting a download (startDownload() is executed asynchronously by the
-    // download updater thread). That's why the checkThatBookCanBeDownloaded()
-    // check is repeated here.
-
+    const kiwix::Book book = mp_library->getBookById(id);
     std::string downloadId;
     try {
-        DownloadManager::checkThatBookCanBeDownloaded(book, downloadPath);
-        downloadId = DownloadManager::startDownload(book, downloadPath);
+        downloadId = DownloadManager::startDownload(book);
     } catch ( const KiwixAppError& err ) {
         emit error(err.summary(), err.details());
         return;
     }
 
-    mp_library->addBookBeingDownloaded(book, downloadPath);
     mp_library->setBookDownloadId(id, downloadId);
     mp_library->save();
     emit(oneBookChanged(id));

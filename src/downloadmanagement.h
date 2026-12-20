@@ -175,7 +175,7 @@ signals:
 
 protected:
     // returns the download id
-    std::string startDownload(const kiwix::Book& book, const QString& downloadDirPath);
+    std::string startDownload(const kiwix::Book& book);
 
 private: // types
     struct Request

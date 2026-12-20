@@ -192,12 +192,11 @@ void DownloadManager::startDownloadUpdaterThread()
 namespace
 {
 
-lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book,
-                                            std::string savePath)
+lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
 {
     const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
     lt::add_torrent_params params = lt::parse_magnet_uri(url);
-    params.save_path = savePath;
+    params.save_path = getDirPath(book.getPath());
     return params;
 }
 
@@ -211,8 +210,7 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
     // It is then reported as disappeared by the download updater thread.
     if ( isLibtorrentDownloadId(downloadId) ) {
         try {
-            const auto bookDir = getDirPath(b.getPath());
-            const auto p = makeLibtorrentParams(b, bookDir);
+            const auto p = makeLibtorrentParams(b);
             const auto th = m_libtorrentSession.add_torrent(p);
             th.force_recheck();
             th.unset_flags(lt::torrent_flags::auto_managed);
@@ -368,7 +366,7 @@ void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, cons
     checkThatBookCanBeSaved(book, downloadDirPath);
 }
 
-std::string DownloadManager::startDownload(const kiwix::Book& book, const QString& downloadDirPath)
+std::string DownloadManager::startDownload(const kiwix::Book& book)
 {
     const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
     if ( url.empty() )
@@ -376,7 +374,7 @@ std::string DownloadManager::startDownload(const kiwix::Book& book, const QStrin
 
     const QString bookId = QString::fromStdString(book.getId());
     try {
-        const auto params = makeLibtorrentParams(book, downloadDirPath.toStdString());
+        const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
         const auto torrentHash = toHexString(params.info_hashes.get_best());
