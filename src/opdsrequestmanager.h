@@ -28,6 +28,7 @@ signals:
     void requestReceived(int updateId, const QString& content);
     void requestFailed(int updateId, const QString& errorDetails);
     void languagesReceived(const QString&);
+    void languagesFetchFailed();
     void categoriesReceived(const QString&);
 
 public slots:
