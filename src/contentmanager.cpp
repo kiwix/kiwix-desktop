@@ -611,6 +611,7 @@ void ContentManager::torrentFileDownloadComplete(QString id,
         qInfo() << "Obtained torrent file " << url;
         DownloadManager::addRequest(DownloadState::START, id);
     } catch (const KiwixAppError& err) {
+        DownloadManager::addRequest(DownloadState::CANCEL, id);
         emit error(err.summary(), err.details());
     }
 }

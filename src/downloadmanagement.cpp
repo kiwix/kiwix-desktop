@@ -113,7 +113,7 @@ void DownloadState::changeState(Action action)
             status = RESUME_REQUESTED;
         }
     } else if ( action == CANCEL ) {
-        if ( status == DOWNLOADING || status == PAUSED ) {
+        if ( status == DOWNLOADING || status == PAUSED || status == UNKNOWN ) {
             status = CANCEL_REQUESTED;
         }
     }
@@ -438,8 +438,10 @@ void DownloadManager::resumeDownload(const QString& bookId)
 void DownloadManager::cancelDownload(const QString& bookId)
 {
     const auto ds = getDownloadState(bookId);
-    if ( ds && ds->torrentHandle.is_valid() ) {
-        m_libtorrentSession.remove_torrent(ds->torrentHandle);
+    if ( ds ) {
+        if ( ds->torrentHandle.is_valid() ) {
+            m_libtorrentSession.remove_torrent(ds->torrentHandle);
+        }
         emit downloadCancelled(bookId);
     }
 }
