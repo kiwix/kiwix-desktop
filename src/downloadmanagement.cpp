@@ -101,7 +101,10 @@ QString DownloadState::getDownloadSpeed() const
 void DownloadState::changeState(Action action)
 {
     const auto oldStatus = status;
-    if ( action == PAUSE ) {
+    if ( action == START ) {
+        assert(status == NEWBORN);
+        status = UNKNOWN;
+    } else if ( action == PAUSE ) {
         if ( status == DOWNLOADING ) {
             status = PAUSE_REQUESTED;
         }
@@ -190,7 +193,10 @@ void DownloadManager::requestDownloadUpdates()
 {
     if ( m_requestQueue.isEmpty() ) {
         for ( const auto& bookId : m_downloads.keys() ) {
-            addRequest(DownloadState::UPDATE, bookId);
+            const auto ds = getDownloadState(bookId);
+            if ( ds && ds->getStatus() != DownloadState::NEWBORN ) {
+                addRequest(DownloadState::UPDATE, bookId);
+            }
         }
     }
 }
@@ -210,7 +216,7 @@ lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
 
 std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b, const std::string& downloadId)
 {
-    const auto d = std::make_shared<DownloadState>();
+    const auto d = std::make_shared<DownloadState>(DownloadState::PAUSED);
 
     // A download that cannot be restored is left without a torrent handle.
     // It is then reported as disappeared by the download updater thread.

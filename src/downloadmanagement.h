@@ -67,6 +67,7 @@ public: // types
     };
 
     enum Status {
+        NEWBORN,
         UNKNOWN,
         WAITING,
         DOWNLOAD_ERROR,
@@ -84,6 +85,7 @@ public: // data
     QString completedLength;
 
 public: // functions
+    explicit DownloadState(Status s = NEWBORN) : status(s) {}
     void update(const DownloadInfo& info);
     QString getDownloadSpeed() const;
     Status getStatus() const { return status; }
@@ -100,7 +102,7 @@ public: // functions
     double timeSinceLastUpdate() const;
 
 private: // data
-    Status status = UNKNOWN;
+    Status status;
     QString downloadSpeed;
     std::chrono::steady_clock::time_point lastUpdated;
 };
