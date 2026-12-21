@@ -181,13 +181,18 @@ void DownloadManager::startDownloadUpdaterThread()
 
     QTimer *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, [this]() {
-        if ( m_requestQueue.isEmpty() ) {
-            for ( const auto& bookId : m_downloads.keys() ) {
-                addRequest(DownloadState::UPDATE, bookId);
-            }
-        }
+            requestDownloadUpdates();
     });
     timer->start(1000);
+}
+
+void DownloadManager::requestDownloadUpdates()
+{
+    if ( m_requestQueue.isEmpty() ) {
+        for ( const auto& bookId : m_downloads.keys() ) {
+            addRequest(DownloadState::UPDATE, bookId);
+        }
+    }
 }
 
 namespace
