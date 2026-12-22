@@ -117,7 +117,7 @@ int main(int argc, char *argv[])
     parser.process(a);
 
     //  Configure application logger
-    Log::Level log_level = Log::Level::NONE;
+    Log::Level log_level = Log::Level::ERROR;
     std::string logfile = "";
 
     if(parser.isSet(logLevelOption))
@@ -126,7 +126,7 @@ int main(int argc, char *argv[])
     if(parser.isSet(logFileOption))
         logfile = parser.value(logFileOption).toStdString();
     
-    logger = new Log(log_level, logfile.data());
+    logger = new Log(log_level, logfile);
 
     auto positionalArguments = parser.positionalArguments();
     if (a.isRunning()) {

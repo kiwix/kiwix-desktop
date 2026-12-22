@@ -1,27 +1,26 @@
 #include "log.h"
 
-Log::Log(Level log_level, char *filepath)
+Log::Log(Level log_level, std::string filepath)
 {
-    //  Default error log-level to stdout
-    _minLevel = Level::ERROR;
-    _logfilePath = "";
+    _logfilePath = filepath;
 
-    if(log_level > Level::NONE && log_level <= Level::CRITICAL)
+    if(log_level >= Level::NONE && log_level <= Level::CRITICAL)
         _minLevel = log_level;
-
+    else 
+        _minLevel = Level::NONE;
+    
     _terminalSink    = nullptr;
     _fileSink        = nullptr;
     _logHandle       = nullptr;
 
     _terminalSink = new spdlog::sinks::stdout_sink_mt();
-    configureDestination(*_terminalSink);
+    configureResource<spdlog::sinks::stdout_sink_mt>(*_terminalSink);
 
     //  Determine whether logs should print to a logfile as well as the terminal
-    if(filepath != NULL)
+    if(!std::empty(_logfilePath))
     {
-        _logfilePath = filepath;
         _fileSink = new spdlog::sinks::basic_file_sink_mt(_logfilePath, false);
-        configureDestination(*_fileSink);
+        configureResource<spdlog::sinks::basic_file_sink_mt>(*_fileSink);
 
         spdlog::sinks_init_list sinks = {static_cast<spdlog::sink_ptr>(_terminalSink), static_cast<spdlog::sink_ptr>(_fileSink)};
         _logHandle = new spdlog::logger("logger", sinks);
@@ -31,7 +30,8 @@ Log::Log(Level log_level, char *filepath)
         _logHandle = new spdlog::logger("logger", static_cast<spdlog::sink_ptr>(_terminalSink));
     }
 
-    this->info("Initialised kiwix logger");
+    configureResource<spdlog::logger>(*_logHandle);
+    this->debug("<-- Logger init");
 };
 
 void Log::info(const char *fmt, ...)
@@ -44,6 +44,7 @@ void Log::info(const char *fmt, ...)
 
     _logHandle->info(out);
     
+    va_end(variaticArgs);
     return;
 };
 
@@ -55,6 +56,7 @@ void Log::debug(const char *fmt, ...)
 
     _logHandle->debug(out);
     
+    va_end(variaticArgs);
     return;
 };
 
@@ -65,7 +67,8 @@ void Log::warn(const char *fmt, ...)
     std::string out = format(fmt, variaticArgs);
 
     _logHandle->warn(out);
-    
+
+    va_end(variaticArgs);
     return;
 };
 
@@ -76,7 +79,8 @@ void Log::error(const char *fmt, ...)
     std::string out = format(fmt, variaticArgs);
 
     _logHandle->error(out);
-    
+
+    va_end(variaticArgs);
     return;
 };
 
@@ -87,7 +91,8 @@ void Log::critical(const char *fmt, ...)
     std::string out = format(fmt, variaticArgs);
 
     _logHandle->critical(out);
-    
+
+    va_end(variaticArgs);    
     return;
 };
 
@@ -114,25 +119,22 @@ std::string Log::format(const char *fmt, va_list &args)
 
     //  Finish the parsing of variatic arguments
     va_end(arg_copy);
-    va_end(args);
 
     return out;
 };
 
-template<typename T> void Log::configureDestination(T &sink)
+template<typename T> void Log::configureResource(T &spdlog_resource)
 {
     //  Set log-level
     if(_minLevel == Level::NONE)
-    {
-        sink.set_level(spdlog::level::off);
-    }
+        spdlog_resource.set_level(spdlog::level::off);
     else
     {
-        sink.set_level(static_cast<spdlog::level::level_enum>(_minLevel));
+        spdlog_resource.set_level(static_cast<spdlog::level::level_enum>(_minLevel));
     
         //  Format pattern output 
         //  I.e. [UTC datetime] [log-level]: input
-        sink.set_pattern("[%H:%M:%S %z] [%l]: %v");
+        spdlog_resource.set_pattern("[%H:%M:%S %z] [%l]: %v");
     }
     
     return;

@@ -15,14 +15,14 @@ class Log
         enum Level
         {
             NONE,
-            INFO,
             DEBUG,
+            INFO,
             WARN,
             ERROR,
-            CRITICAL
+            CRITICAL,
         };
 
-        Log(Level log_level = Level::NONE, char *filepath = NULL);
+        Log(Level log_level = Level::ERROR, std::string filepath = "");
         virtual ~Log();
 
         void info(const char *fmt, ...);
@@ -38,8 +38,8 @@ class Log
         //  I.e. {0:s} {1:d} {2:3.2f} -- etc
         std::string format(const char *fmt, va_list &args);
         
-        //  Setup log level and output pattern for a spdlog::sink
-        template<typename T> void configureDestination(T &sink);
+        //  Setup log level and output pattern for spdlog::sinks and spdlog::loggers
+        template<typename T> void configureResource(T &spdlog_resource);
 
         spdlog::sinks::stdout_sink_mt *_terminalSink;
         spdlog::sinks::basic_file_sink_mt *_fileSink;
