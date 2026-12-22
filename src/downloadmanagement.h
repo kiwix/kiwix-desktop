@@ -94,6 +94,14 @@ public: // data
     double progress = 0;
     QString completedLength;
 
+    // The data members below are used only by the download updater thread
+
+    // The latest file error reported by libtorrent
+    QString fileError;
+    // Whether the user must be notified if the download fails. This is done
+    // only once after the download has been started or resumed.
+    bool mustReportFailure = true;
+
 public: // functions
     explicit DownloadState(Status s = NEWBORN) : status(s) {}
 
@@ -207,6 +215,8 @@ signals:
     void error(QString errSummary, QString errDetails);
     void downloadUpdated(QString bookId, const DownloadInfo& );
     void downloadCancelled(QString bookId);
+    // The download has been paused because of an error
+    void downloadFailed(QString bookId, QString errorText);
     void downloadStateChanged(QString bookId);
     // The torrent file must be obtained (again), whereupon
     // a START request must be added
@@ -234,6 +244,8 @@ private: // functions
     void pauseDownload(const QString& bookId);
     void resumeDownload(const QString& bookId);
     void updateDownload(QString bookId);
+    void collectFileErrors();
+    void checkForFailure(const QString& bookId);
     void cancelDownload(const QString& bookId);
     std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b);
     void requestDownloadUpdates();
