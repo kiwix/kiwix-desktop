@@ -40,6 +40,9 @@ public:
     FilterList getLanguageList() { return deducePair(m_langList); }
     QStringList getCategoryList() { return m_categoryList; }
     FilterList getContentType() { return deducePair(m_contentTypeList); }
+    QStringList getCatalogFeeds() const;
+    static QStringList defaultCatalogFeeds();
+    static QString normalizeCatalogFeedUrl(const QString& feedUrl);
 
 public slots:
     void setKiwixServerPort(int port);
@@ -53,6 +56,7 @@ public slots:
     void setLanguage(FilterList langList);
     void setCategory(QStringList categoryList);
     void setContentType(FilterList contentTypeList);
+    void setCatalogFeeds(QStringList catalogFeeds);
 
 private:
     void initSettings();
@@ -70,6 +74,7 @@ signals:
     void languageChanged(QList<QVariant> langList);
     void categoryChanged(QStringList categoryList);
     void contentTypeChanged(QList<QVariant> contentTypeList);
+    void catalogFeedsChanged(QStringList catalogFeeds);
 
 private:
     QSettings m_settings;
@@ -85,6 +90,7 @@ private:
     QList<QVariant> m_langList;
     QStringList m_categoryList;
     QList<QVariant> m_contentTypeList;
+    QStringList m_catalogFeeds;
 };
 
 QString getDataDirectory();

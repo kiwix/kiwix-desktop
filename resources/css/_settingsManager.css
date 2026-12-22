@@ -71,6 +71,23 @@ QPushButton:hover {
     font: bold;
 }
 
+QListWidget,
+QLineEdit {
+    background-color: {{SURFACE}};
+    color: {{TEXT}};
+    border: 1px solid {{BORDER}};
+    border-radius: 3px;
+}
+
+QListWidget::item:selected {
+    background-color: {{ACCENT_BACKGROUND}};
+    color: {{TEXT}};
+}
+
+QLineEdit:focus {
+    border: 1px solid {{FOCUS_BORDER}};
+}
+
 @theme dark {
 QCheckBox {
     color: {{TEXT}};

@@ -1,6 +1,9 @@
 kiwix-desktop 2.6.0
 ===================
 
+General:
+* NEW: Allow adding/removing custom OPDS catalog feeds (#877)
+
 Compilation, CI, CD:
 * FIX: Desktop entry name and AppStream metadata for Flathub publishing (#1450)
 

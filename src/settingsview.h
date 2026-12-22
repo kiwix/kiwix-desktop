@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QStringList>
 namespace Ui {
 class Settings;
 }
@@ -15,7 +16,7 @@ public:
     ~SettingsView(){};
     void init(int zoomPercent, const QString &downloadDir,
               const QString &monitorDir, const bool moveToTrash,
-              bool reopentab, int theme);
+              bool reopentab, int theme, const QStringList &catalogFeeds);
   public Q_SLOTS:
     void resetDownloadDir();
     void browseDownloadDir();
@@ -32,6 +33,9 @@ public:
     void onMoveToTrashChanged(bool moveToTrash);
     void onReopenTabChanged(bool reopen);
     void onThemeChanged(int index);
+    void addCatalogFeed();
+    void removeCatalogFeed();
+    void onCatalogFeedsChanged(const QStringList &catalogFeeds);
 private:
     bool confirmDialogDownloadDir(const QString& dir);
     bool confirmDialog(QString messageText, QString messageTitle);

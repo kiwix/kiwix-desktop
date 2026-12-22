@@ -3,8 +3,6 @@
 
 #include <QObject>
 #include <QtNetwork>
-#include <kiwix/library.h>
-#include <kiwix/manager.h>
 
 class OpdsRequestManager : public QObject
 {
@@ -15,27 +13,34 @@ public:
     ~OpdsRequestManager() {}
 
 public:
-    void doUpdate(const QString& currentLanguage, const QString& categoryFilter);
-    void getLanguagesFromOpds();
-    void getCategoriesFromOpds();
+    static QString getDefaultCatalogUrl();
+    static QStringList getEffectiveCatalogUrls(const QStringList& catalogUrls);
+
+    void doUpdate(quint64 batchId, const QString& catalogUrl,
+                  const QString& currentLanguage, const QString& categoryFilter);
+    void getLanguagesFromOpds(quint64 batchId, const QString& catalogUrl);
+    void getCategoriesFromOpds(quint64 batchId, const QString& catalogUrl);
 
 private:
+    enum class RequestType
+    {
+        Entries,
+        Languages,
+        Categories
+    };
+
     QNetworkAccessManager m_networkManager;
-    QNetworkReply* opdsResponseFromPath(const QString &path, const QUrlQuery &query = QUrlQuery());
+
+    void requestOpds(quint64 batchId, const QString& catalogUrl,
+                     const QString& path, const QUrlQuery& query, RequestType type);
+    void receiveContent(quint64 batchId, QString catalogUrl, RequestType type, QNetworkReply* reply);
+    void emitResponse(RequestType type, quint64 batchId, const QString& catalogUrl, const QString& content);
+    QNetworkReply* opdsResponseFromUrl(const QUrl& url);
 
 signals:
-    void requestReceived(const QString&);
-    void languagesReceived(const QString&);
-    void categoriesReceived(const QString&);
-
-public slots:
-    void receiveContent(QNetworkReply*);
-    void receiveLanguages(QNetworkReply*);
-    void receiveCategories(QNetworkReply*);
-
-public:
-    static QString getCatalogHost();
-    static int     getCatalogPort();
+    void requestReceived(quint64 batchId, const QString& catalogUrl, const QString& content);
+    void languagesReceived(quint64 batchId, const QString& catalogUrl, const QString& content);
+    void categoriesReceived(quint64 batchId, const QString& catalogUrl, const QString& content);
 };
 
 #endif // OPDSREQUESTMANAGER_H
