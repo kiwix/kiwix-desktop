@@ -634,6 +634,7 @@ void ContentManager::startDownload(QString id)
     try {
         downloadId = DownloadManager::startDownload(book);
     } catch ( const KiwixAppError& err ) {
+        DownloadManager::addRequest(DownloadState::CANCEL, id);
         emit error(err.summary(), err.details());
         return;
     }

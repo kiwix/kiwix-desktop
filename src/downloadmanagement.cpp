@@ -392,7 +392,7 @@ std::string DownloadManager::startDownload(const kiwix::Book& book)
     } catch ( const std::exception& e ) {
         std::cerr << "Failed to start the download of book " << book.getId()
                   << ": " << e.what() << std::endl;
-        throwDownloadUnavailableError();
+        throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
     }
     return ""; // unreachable
 }

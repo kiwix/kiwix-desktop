@@ -129,6 +129,7 @@
 	"no-such-directory": "Error reported when the specified directory is missing or cannot be created",
 	"failed-to-save-file": "Error reported when a file could not be saved at the specified location",
 	"failed-to-fetch-torrent-file": "Error reported when the torrent file cannot be fetched",
+	"bad-torrent-file": "Error reported for an invalid torrent file",
 	"monitor-dir-dialog-title": "\"Monitor\" means \"watch\" in this context. The monitor directory is monitored/watched for new ZIM files.",
 	"monitor-dir-dialog-msg": "\"Monitor\" means \"watch\" in this context. The monitor directory is monitored/watched for new ZIM files.",
 	"monitor-clear-dir-dialog-title": "\"Monitor\" means \"watch\" in this context. The monitor directory is monitored/watched for new ZIM files.",
