@@ -38,6 +38,7 @@ void MiniDownloader::download(DownloadInfo downloadInfo)
 {
     QNetworkRequest req(downloadInfo.second);
     req.setHeader(QNetworkRequest::UserAgentHeader, kiwixUserAgent());
+    req.setTransferTimeout(30000);
     auto reply = manager.get(req);
     connect(reply, &QNetworkReply::finished, this, [=](){
         fileDownloaded(reply, downloadInfo);
