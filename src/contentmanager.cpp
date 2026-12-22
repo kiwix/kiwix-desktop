@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QMessageBox>
 #include "contentmanagermodel.h"
 #include <zim/error.h>
@@ -56,20 +57,11 @@ void openFileLocation(QString path, QWidget *parent = nullptr)
 
 bool saveBinaryFile(QString filePath, QByteArray data)
 {
-    QFile file(filePath);
-    if ( !file.open(QIODevice::WriteOnly|QIODevice::Truncate) )
-        return false;
-
-    QDataStream out(&file);
-    if ( out.writeRawData(data.constData(), data.size()) != data.size() )
-        return false;
-
-    if ( !file.flush() )
-        return false;
-
-    file.close();
-
-    return file.error() == QFileDevice::NoError;
+    // QSaveFile never leaves a partially written file behind
+    QSaveFile file(filePath);
+    return file.open(QIODevice::WriteOnly)
+        && file.write(data) == data.size()
+        && file.commit();
 }
 
 void saveTorrentFile(QString filePath, QByteArray data)
