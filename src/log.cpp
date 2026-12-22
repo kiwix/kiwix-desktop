@@ -20,7 +20,7 @@ Log::Log(Level log_level, char *filepath)
     if(filepath != NULL)
     {
         _logfilePath = filepath;
-        _fileSink = new spdlog::sinks::basic_file_sink_mt(_logfilePath, true);
+        _fileSink = new spdlog::sinks::basic_file_sink_mt(_logfilePath, false);
         configureDestination(*_fileSink);
 
         spdlog::sinks_init_list sinks = {static_cast<spdlog::sink_ptr>(_terminalSink), static_cast<spdlog::sink_ptr>(_fileSink)};
@@ -30,6 +30,8 @@ Log::Log(Level log_level, char *filepath)
     {
         _logHandle = new spdlog::logger("logger", static_cast<spdlog::sink_ptr>(_terminalSink));
     }
+
+    this->info("Initialised kiwix logger");
 };
 
 void Log::info(const char *fmt, ...)

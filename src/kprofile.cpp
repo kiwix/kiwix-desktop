@@ -104,7 +104,7 @@ void KProfile::openFile(QWebEngineDownloadRequest* download)
         });
         download->accept();
     } else {
-        logger->debug("tmp file err");
+        logger->error("tmp file err");
         download->cancel();
     }
 }
