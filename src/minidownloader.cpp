@@ -1,9 +1,7 @@
 #include "minidownloader.h"
-#include "useragent.h"
-#include <QNetworkRequest>
+#include "kiwixapp.h"
 #include <QNetworkReply>
-#include <QPixmap>
-#include <QIcon>
+#include <QUrl>
 
 MiniDownloader::MiniDownloader()
 {
@@ -36,10 +34,7 @@ void MiniDownloader::startNextDownload()
 
 void MiniDownloader::download(DownloadInfo downloadInfo)
 {
-    QNetworkRequest req(downloadInfo.second);
-    req.setHeader(QNetworkRequest::UserAgentHeader, kiwixUserAgent());
-    req.setTransferTimeout(30000);
-    auto reply = manager.get(req);
+    auto reply = KiwixApp::instance()->getHttpClient()->get(QUrl(downloadInfo.second), 30000);
     connect(reply, &QNetworkReply::finished, this, [=](){
         fileDownloaded(reply, downloadInfo);
     });

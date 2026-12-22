@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QStandardPaths>
 #include <kiwix/tools.h>
 #include <QLocale>
 #include <QList>
@@ -20,6 +21,21 @@ QString getDataDirectory()
         return dataDir;
     
     return QString::fromStdString(kiwix::getCurrentDirectory());
+}
+
+QString getCacheDirectory(const QString& subDir)
+{
+    const QString baseDir = isPortableMode()
+        ? QDir(getDataDirectory()).filePath("cache")
+        : QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (baseDir.isEmpty()) {
+        return QString();
+    }
+    const QString cacheDir = subDir.isEmpty() ? baseDir : QDir(baseDir).filePath(subDir);
+    if (!QDir().mkpath(cacheDir)) {
+        return QString();
+    }
+    return cacheDir;
 }
 
 bool isPortableMode() 
