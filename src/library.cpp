@@ -280,6 +280,16 @@ void Library::removeBookmark(const QString &zimId, const QString &url)
     emit bookmarksChanged();
 }
 
+bool Library::isBookmarked(const std::string& zimId, const std::string& url) const
+{
+    for (const auto& bookmark : mp_library->getBookmarks()) {
+        if (bookmark.getBookId() == zimId && bookmark.getUrl() == url) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void Library::save()
 {
     if (m_libraryDirectory.isEmpty()) {
