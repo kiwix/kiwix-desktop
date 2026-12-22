@@ -402,7 +402,7 @@ std::string DownloadManager::startDownload(const kiwix::Book& book)
         throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
         throwDownloadUnavailableError();
     }
-    return ""; // unreachable
+    return "";  //  Unreachable
 }
 
 void DownloadManager::addRequest(Action action, QString bookId)

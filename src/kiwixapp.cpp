@@ -53,26 +53,6 @@ KiwixApp::KiwixApp(int& argc, char *argv[])
       mp_server(nullptr),
       mp_session(nullptr)
 {
-    /* Configure application logger */
-    Log::Level log_level = Log::Level::NONE;
-    char *logfile = NULL;
-    
-    for(int i = 0; i < argc; i++)
-    {
-        char *arg = argv[i];
-
-        if(strcmp(arg, "--log-level") == 0)
-        {
-            int level = std::atoi(argv[i + 1]);
-            if(level > Log::Level::NONE && level <= Log::Level::CRITICAL)
-                log_level = static_cast<Log::Level>(level);
-        }
-
-        if(strcmp(arg, "--logfile") == 0)
-            logfile = argv[i + 1];
-    };
-
-    logger = new Log(log_level, logfile);
 }
 
 void KiwixApp::init()

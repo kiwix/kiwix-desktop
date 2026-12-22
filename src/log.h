@@ -41,8 +41,8 @@ class Log
         //  Setup log level and output pattern for a spdlog::sink
         template<typename T> void configureDestination(T &sink);
 
-        spdlog::sinks::stdout_sink_st *_terminalSink;
-        spdlog::sinks::basic_file_sink_st *_fileSink;
+        spdlog::sinks::stdout_sink_mt *_terminalSink;
+        spdlog::sinks::basic_file_sink_mt *_fileSink;
         
         spdlog::logger *_logHandle;
 

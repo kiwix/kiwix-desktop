@@ -13,14 +13,14 @@ Log::Log(Level log_level, char *filepath)
     _fileSink        = nullptr;
     _logHandle       = nullptr;
 
-    _terminalSink = new spdlog::sinks::stdout_sink_st();
+    _terminalSink = new spdlog::sinks::stdout_sink_mt();
     configureDestination(*_terminalSink);
 
     //  Determine whether logs should print to a logfile as well as the terminal
     if(filepath != NULL)
     {
         _logfilePath = filepath;
-        _fileSink = new spdlog::sinks::basic_file_sink_st(_logfilePath, true);
+        _fileSink = new spdlog::sinks::basic_file_sink_mt(_logfilePath, true);
         configureDestination(*_fileSink);
 
         spdlog::sinks_init_list sinks = {static_cast<spdlog::sink_ptr>(_terminalSink), static_cast<spdlog::sink_ptr>(_fileSink)};
@@ -94,9 +94,12 @@ std::string Log::format(const char *fmt, va_list &args)
     char *buffer = 0;
     std::string out = "";
 
+    va_list arg_copy;
+    va_copy(arg_copy, args);
+
     //  Determine the buffer size
     //  Add an additional byte for storing the null terminator
-    int size = std::vsnprintf(NULL, 0, fmt, args) + 1;
+    int size = std::vsnprintf(NULL, 0, fmt, arg_copy) + 1;
     if(size > 0)
     {
         //  format arguments into string-out
@@ -108,6 +111,7 @@ std::string Log::format(const char *fmt, va_list &args)
     }
 
     //  Finish the parsing of variatic arguments
+    va_end(arg_copy);
     va_end(args);
 
     return out;

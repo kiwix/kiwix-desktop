@@ -115,6 +115,19 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
 
     parser.process(a);
+
+    //  Configure application logger
+    Log::Level log_level = Log::Level::NONE;
+    char *logfile = NULL;
+
+    if(parser.isSet(logLevelOption))
+        log_level = static_cast<Log::Level>(parser.value(logLevelOption).toInt());
+
+    if(parser.isSet(logFileOption))
+        logfile = parser.value(logFileOption).toStdString().data();
+    
+    logger = new Log(log_level, logfile);
+
     auto positionalArguments = parser.positionalArguments();
     if (a.isRunning()) {
         for (QString zimfile : positionalArguments) {
