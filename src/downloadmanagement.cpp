@@ -211,6 +211,9 @@ lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
     const auto torrentFile = DownloadManager::getTorrentFilePath(qtBookId);
     params.ti = std::make_shared<lt::torrent_info>(torrentFile.toStdString());
     params.save_path = getDirPath(book.getPath());
+    params.flags = lt::torrent_flags::default_flags
+                   & ~lt::torrent_flags::auto_managed
+                   & ~lt::torrent_flags::paused;
     return params;
 }
 
@@ -227,7 +230,6 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
             const auto p = makeLibtorrentParams(b);
             const auto th = m_libtorrentSession.add_torrent(p);
             th.force_recheck();
-            th.unset_flags(lt::torrent_flags::auto_managed);
             th.pause();
             d->torrentHandle = th;
         } catch ( const std::exception& e ) {
@@ -420,7 +422,6 @@ void DownloadManager::pauseDownload(const QString& bookId)
     const auto ds = getDownloadState(bookId);
     if ( ds && ds->torrentHandle.is_valid() ) {
         const auto th = ds->torrentHandle;
-        th.unset_flags(lt::torrent_flags::auto_managed);
         th.pause();
     }
 }
