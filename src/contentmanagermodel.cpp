@@ -11,7 +11,8 @@ ContentManagerModel::ContentManagerModel(ContentManager *contentMgr)
     : QAbstractItemModel(contentMgr)
     , m_contentMgr(*contentMgr)
 {
-    connect(&td, &ThumbnailDownloader::oneThumbnailDownloaded, this, &ContentManagerModel::updateImage);
+    connect(&thumbnailDownloader, &MiniDownloader::downloadCompleted,
+            this, &ContentManagerModel::updateImage);
 }
 
 ContentManagerModel::~ContentManagerModel()
@@ -81,7 +82,7 @@ QVariant ContentManagerModel::data(const QModelIndex& index, int role) const
 
     const QString faviconUrl = r.toString();
     if ( !faviconUrl.isEmpty() )
-        td.addDownload(faviconUrl, item->getBookId());
+        thumbnailDownloader.addDownload(faviconUrl, item->getBookId());
 
     return QVariant();
 }

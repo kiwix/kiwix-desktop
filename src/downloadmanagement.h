@@ -58,6 +58,7 @@ class DownloadState
 {
 public: // types
     enum Action {
+        CREATE,
         UPDATE,
         START,
         PAUSE,
@@ -66,6 +67,7 @@ public: // types
     };
 
     enum Status {
+        NEWBORN,
         UNKNOWN,
         WAITING,
         DOWNLOAD_ERROR,
@@ -83,6 +85,7 @@ public: // data
     QString completedLength;
 
 public: // functions
+    explicit DownloadState(Status s = NEWBORN) : status(s) {}
     void update(const DownloadInfo& info);
     QString getDownloadSpeed() const;
     Status getStatus() const { return status; }
@@ -99,7 +102,7 @@ public: // functions
     double timeSinceLastUpdate() const;
 
 private: // data
-    Status status = UNKNOWN;
+    Status status;
     QString downloadSpeed;
     std::chrono::steady_clock::time_point lastUpdated;
 };
@@ -167,6 +170,8 @@ public: // functions
         return m_downloads.value(bookId);
     }
 
+    static QString getTorrentFilePath(QString bookId);
+
 signals:
     void error(QString errSummary, QString errDetails);
     void downloadUpdated(QString bookId, const DownloadInfo& );
@@ -175,7 +180,7 @@ signals:
 
 protected:
     // returns the download id
-    std::string startDownload(const kiwix::Book& book, const QString& downloadDirPath);
+    std::string startDownload(const kiwix::Book& book);
 
 private: // types
     struct Request
@@ -198,6 +203,7 @@ private: // functions
     void updateDownload(QString bookId);
     void cancelDownload(const QString& bookId);
     std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b, const std::string& downloadId);
+    void requestDownloadUpdates();
 
 private: // data
     const Library* const     mp_library;

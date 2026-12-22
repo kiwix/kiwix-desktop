@@ -54,6 +54,33 @@ void openFileLocation(QString path, QWidget *parent = nullptr)
     }
 }
 
+bool saveBinaryFile(QString filePath, QByteArray data)
+{
+    QFile file(filePath);
+    if ( !file.open(QIODevice::WriteOnly|QIODevice::Truncate) )
+        return false;
+
+    QDataStream out(&file);
+    if ( out.writeRawData(data.constData(), data.size()) != data.size() )
+        return false;
+
+    if ( !file.flush() )
+        return false;
+
+    file.close();
+
+    return file.error() == QFileDevice::NoError;
+}
+
+void saveTorrentFile(QString filePath, QByteArray data)
+{
+    if ( !saveBinaryFile(filePath, data) ) {
+        auto errorText = gt("failed-to-save-file");
+        errorText = errorText.replace("{{PATH}}", filePath);
+        throw KiwixAppError(gt("error-title"), errorText);
+    }
+}
+
 } // unnamed namespace
 
 ContentManager::ContentManager(Library* library)
@@ -122,6 +149,12 @@ ContentManager::ContentManager(Library* library)
 
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
             this, &ContentManager::asyncUpdateLibraryFromDir);
+
+    connect(&m_torrentFileDownloader, &MiniDownloader::downloadCompleted,
+            this, &ContentManager::torrentFileDownloadComplete);
+
+    connect(&m_torrentFileDownloader, &MiniDownloader::downloadFailed,
+            this, &ContentManager::torrentFileDownloadFailed);
 }
 
 void ContentManager::updateModel()
@@ -414,7 +447,7 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
     try {
         QMutexLocker locker(&remoteLibraryLocker);
         const kiwix::Book& b = mp_remoteLibrary->getBookById(bookId.toStdString());
-        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET).empty()
+        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT).empty()
              ? BookState::AVAILABLE_ONLINE
              : BookState::METADATA_ONLY;
     } catch (...) {}
@@ -558,33 +591,54 @@ void ContentManager::downloadBook(const QString &id)
     mp_library->addBookBeingDownloaded(book, downloadPath);
     mp_library->save();
 
-    DownloadManager::addRequest(DownloadState::START, id);
+    DownloadManager::addRequest(DownloadState::CREATE, id);
     const auto downloadState = DownloadManager::getDownloadState(id);
     managerModel->setDownloadState(id, downloadState);
+
+    const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT);
+    qInfo() << "Getting torrent file " << QString::fromStdString(url) << " ...";
+    m_torrentFileDownloader.addDownload(QString::fromStdString(url), id);
+}
+
+void ContentManager::torrentFileDownloadComplete(QString id,
+                                                 QString url,
+                                                 QByteArray torrentFileData)
+{
+    try {
+        const auto torrentFilePath = DownloadManager::getTorrentFilePath(id);
+        saveTorrentFile(torrentFilePath, torrentFileData);
+        qInfo() << "Obtained torrent file " << url;
+        DownloadManager::addRequest(DownloadState::START, id);
+    } catch (const KiwixAppError& err) {
+        DownloadManager::addRequest(DownloadState::CANCEL, id);
+        emit error(err.summary(), err.details());
+    }
+}
+
+void ContentManager::torrentFileDownloadFailed(QString id, QString url)
+{
+    qInfo() << "Failed to obtain torrent file " << url;
+    DownloadManager::addRequest(DownloadState::CANCEL, id);
+
+    auto errorText = gt("failed-to-fetch-torrent-file");
+    errorText = errorText.replace("{{URL}}", url);
+    emit error(gt("error-title"), errorText);
 }
 
 // This function is called asynchronously in a worker thread processing all
-// download operations. The call is initiated in downloadBook().
+// download operations. The call is initiated in torrentFileDownloadComplete().
 void ContentManager::startDownload(QString id)
 {
-    kiwix::Book book = getRemoteOrLocalBook(id);
-    const auto downloadPath = getSettingsManager()->getDownloadDir();
-    // downloadPath may be different from the value used in
-    // downloadBook() if the user changes the download directory after
-    // starting a download (startDownload() is executed asynchronously by the
-    // download updater thread). That's why the checkThatBookCanBeDownloaded()
-    // check is repeated here.
-
+    const kiwix::Book book = mp_library->getBookById(id);
     std::string downloadId;
     try {
-        DownloadManager::checkThatBookCanBeDownloaded(book, downloadPath);
-        downloadId = DownloadManager::startDownload(book, downloadPath);
+        downloadId = DownloadManager::startDownload(book);
     } catch ( const KiwixAppError& err ) {
+        DownloadManager::addRequest(DownloadState::CANCEL, id);
         emit error(err.summary(), err.details());
         return;
     }
 
-    mp_library->addBookBeingDownloaded(book, downloadPath);
     mp_library->setBookDownloadId(id, downloadId);
     mp_library->save();
     emit(oneBookChanged(id));

@@ -5,7 +5,7 @@
 #include <QModelIndex>
 #include <QVariant>
 #include <QIcon>
-#include "thumbnaildownloader.h"
+#include "minidownloader.h"
 #include "rownode.h"
 #include "downloadmanagement.h"
 #include <memory>
@@ -57,7 +57,7 @@ private: // functions
 private: // data
     ContentManager& m_contentMgr;
     std::shared_ptr<RowNode> rootNode;
-    mutable ThumbnailDownloader td;
+    mutable MiniDownloader thumbnailDownloader;
     QMap<QString, size_t> bookIdToRowMap;
     QMap<QString, QByteArray> m_iconMap;
 };

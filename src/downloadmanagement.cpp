@@ -101,7 +101,10 @@ QString DownloadState::getDownloadSpeed() const
 void DownloadState::changeState(Action action)
 {
     const auto oldStatus = status;
-    if ( action == PAUSE ) {
+    if ( action == START ) {
+        assert(status == NEWBORN);
+        status = UNKNOWN;
+    } else if ( action == PAUSE ) {
         if ( status == DOWNLOADING ) {
             status = PAUSE_REQUESTED;
         }
@@ -110,7 +113,7 @@ void DownloadState::changeState(Action action)
             status = RESUME_REQUESTED;
         }
     } else if ( action == CANCEL ) {
-        if ( status == DOWNLOADING || status == PAUSED ) {
+        if ( status == DOWNLOADING || status == PAUSED || status == UNKNOWN ) {
             status = CANCEL_REQUESTED;
         }
     }
@@ -157,6 +160,7 @@ void DownloadManager::processDownloadActions()
         const Request req = m_requestQueue.dequeue();
         if ( !req.bookId.isEmpty() ) {
             switch ( req.action ) {
+            case DownloadState::CREATE: /* nothing to do */;        break;
             case DownloadState::START:  startDownload(req.bookId);  break;
             case DownloadState::PAUSE:  pauseDownload(req.bookId);  break;
             case DownloadState::RESUME: resumeDownload(req.bookId); break;
@@ -180,29 +184,52 @@ void DownloadManager::startDownloadUpdaterThread()
 
     QTimer *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, [this]() {
-        if ( m_requestQueue.isEmpty() ) {
-            for ( const auto& bookId : m_downloads.keys() ) {
-                addRequest(DownloadState::UPDATE, bookId);
-            }
-        }
+            requestDownloadUpdates();
     });
     timer->start(1000);
 }
 
+void DownloadManager::requestDownloadUpdates()
+{
+    if ( m_requestQueue.isEmpty() ) {
+        for ( const auto& bookId : m_downloads.keys() ) {
+            const auto ds = getDownloadState(bookId);
+            if ( ds && ds->getStatus() != DownloadState::NEWBORN ) {
+                addRequest(DownloadState::UPDATE, bookId);
+            }
+        }
+    }
+}
+
+namespace
+{
+
+lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
+{
+    lt::add_torrent_params params;
+    const auto qtBookId = QString::fromStdString(book.getId());
+    const auto torrentFile = DownloadManager::getTorrentFilePath(qtBookId);
+    params.ti = std::make_shared<lt::torrent_info>(torrentFile.toStdString());
+    params.save_path = getDirPath(book.getPath());
+    params.flags = lt::torrent_flags::default_flags
+                   & ~lt::torrent_flags::auto_managed
+                   & ~lt::torrent_flags::paused;
+    return params;
+}
+
+} // unnamed namespace
+
 std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b, const std::string& downloadId)
 {
-    const auto d = std::make_shared<DownloadState>();
+    const auto d = std::make_shared<DownloadState>(DownloadState::PAUSED);
 
     // A download that cannot be restored is left without a torrent handle.
     // It is then reported as disappeared by the download updater thread.
     if ( isLibtorrentDownloadId(downloadId) ) {
         try {
-            const auto url = b.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
-            lt::add_torrent_params p = lt::parse_magnet_uri(url);
-            p.save_path = getDirPath(b.getPath());
+            const auto p = makeLibtorrentParams(b);
             const auto th = m_libtorrentSession.add_torrent(p);
             th.force_recheck();
-            th.unset_flags(lt::torrent_flags::auto_managed);
             th.pause();
             d->torrentHandle = th;
         } catch ( const std::exception& e ) {
@@ -349,41 +376,34 @@ void checkThatBookCanBeSaved(const kiwix::Book& book, QString targetDir)
 
 void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, const QString& downloadDirPath)
 {
-    if ( book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET).empty() )
+    if ( book.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT).empty() )
         throwDownloadUnavailableError();
 
     checkThatBookCanBeSaved(book, downloadDirPath);
 }
 
-std::string DownloadManager::startDownload(const kiwix::Book& book, const QString& downloadDirPath)
+std::string DownloadManager::startDownload(const kiwix::Book& book)
 {
-    const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::MAGNET);
-    if ( url.empty() )
-        throwDownloadUnavailableError();
-
     const QString bookId = QString::fromStdString(book.getId());
     try {
-        lt::add_torrent_params params = lt::parse_magnet_uri(url);
-        params.save_path = downloadDirPath.toStdString();
+        const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
-        const auto torrentHash = toHexString(params.info_hashes.get_best());
+        const auto torrentHash = toHexString(params.ti->info_hashes().get_best());
         return LTPREFIX + torrentHash;
     } catch ( const std::exception& e ) {
-        std::cerr << "Failed to start the download of " << url << ": "
-                  << e.what() << std::endl;
-        throwDownloadUnavailableError();
+        std::cerr << "Failed to start the download of book " << book.getId()
+                  << ": " << e.what() << std::endl;
+        throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
     }
     return ""; // unreachable
 }
 
 void DownloadManager::addRequest(Action action, QString bookId)
 {
-    if ( action == DownloadState::START ) {
+    if ( action == DownloadState::CREATE ) {
         m_downloads.set(bookId, std::make_shared<DownloadState>());
-    }
-
-    if ( const auto downloadState = getDownloadState(bookId) ) {
+    } else if ( const auto downloadState = getDownloadState(bookId) ) {
         m_requestQueue.enqueue({action, bookId});
         if ( action != DownloadState::UPDATE ) {
             downloadState->changeState(action);
@@ -402,7 +422,6 @@ void DownloadManager::pauseDownload(const QString& bookId)
     const auto ds = getDownloadState(bookId);
     if ( ds && ds->torrentHandle.is_valid() ) {
         const auto th = ds->torrentHandle;
-        th.unset_flags(lt::torrent_flags::auto_managed);
         th.pause();
     }
 }
@@ -418,8 +437,10 @@ void DownloadManager::resumeDownload(const QString& bookId)
 void DownloadManager::cancelDownload(const QString& bookId)
 {
     const auto ds = getDownloadState(bookId);
-    if ( ds && ds->torrentHandle.is_valid() ) {
-        m_libtorrentSession.remove_torrent(ds->torrentHandle);
+    if ( ds ) {
+        if ( ds->torrentHandle.is_valid() ) {
+            m_libtorrentSession.remove_torrent(ds->torrentHandle);
+        }
         emit downloadCancelled(bookId);
     }
 }
@@ -431,4 +452,31 @@ void DownloadManager::removeDownload(QString bookId)
         m_libtorrentSession.remove_torrent(ds->torrentHandle);
     }
     m_downloads.remove(bookId);
+}
+
+namespace
+{
+
+QString getTorrentFileDir()
+{
+    // XXX: Here getDataDirectory() returns a different value from
+    // XXX: the one obtained for m_libraryDirectory in kiwixapp.cpp
+    // XXX: (because the application name is changed later on)
+    // const QDir dataDir(getDataDirectory());
+    const QDir dataDir(KiwixApp::instance()->getLibraryDirectory());
+    const auto torrentFileDir = dataDir.absoluteFilePath("torrent_files");
+    if ( !QDir().mkpath(torrentFileDir) ) {
+        auto errorText = gt("no-such-directory");
+        errorText = errorText.replace("{{PATH}}", torrentFileDir);
+        throw KiwixAppError(gt("error-title"), errorText);
+    }
+    return torrentFileDir;
+}
+
+} // unnamed namespace
+
+QString DownloadManager::getTorrentFilePath(QString bookId)
+{
+    const QDir dir(getTorrentFileDir());
+    return dir.filePath(bookId + ".torrent");
 }
