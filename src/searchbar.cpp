@@ -2,8 +2,10 @@
 
 #include <QCompleter>
 #include <QFocusEvent>
+#include <QMouseEvent>
 #include <QScrollBar>
 #include <QStyledItemDelegate>
+#include <QWindow>
 
 #include "kiwixapp.h"
 #include "suggestionlistworker.h"
@@ -81,6 +83,10 @@ SearchBarLineEdit::SearchBarLineEdit(QWidget *parent) :
 
     /* QCompleter's uses default list views, which do not have headers. */
     m_completer.setPopup(m_suggestionView);
+
+    /* Must be done after setPopup(), so that our filter runs before the one of
+       QCompleter. */
+    m_suggestionView->installEventFilter(this);
 
     /* The Delegate was overwritten by setPopup(), which is not style-aware */
     m_suggestionView->setItemDelegate(new SuggestionListDelegate(this));
@@ -172,8 +178,43 @@ void SearchBarLineEdit::hideSuggestions()
     m_suggestionView->hide();
 }
 
-bool SearchBarLineEdit::eventFilter(QObject *, QEvent *event)
+/* An open popup receives all mouse events of the application. Whether Qt passes
+   the click that closed the popup on to the widget below depends on the platform
+   (e.g. it doesn't on X11), so this is done here instead.
+*/
+bool SearchBarLineEdit::handleClickOutsideOfSuggestions(const QMouseEvent& event)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    const QPointF globalPos = event.globalPosition();
+#else
+    const QPointF globalPos = event.screenPos();
+#endif
+    const QPoint pos = globalPos.toPoint();
+    if (m_suggestionView->rect().contains(m_suggestionView->mapFromGlobal(pos)))
+        return false;
+
+    /* Prevent Qt from passing the click on too. */
+    m_suggestionView->setAttribute(Qt::WA_NoMouseReplay);
+    hideSuggestions();
+
+    const auto widget = QApplication::widgetAt(pos);
+    const auto window = widget ? widget->window()->windowHandle() : nullptr;
+    if (window) {
+        const QPointF windowPos = window->mapFromGlobal(pos);
+        QApplication::postEvent(window,
+            new QMouseEvent(event.type(), windowPos, windowPos, globalPos,
+                            event.button(), event.buttons(), event.modifiers()));
+    }
+    return true;
+}
+
+bool SearchBarLineEdit::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_suggestionView) {
+        return event->type() == QEvent::MouseButtonPress
+            && handleClickOutsideOfSuggestions(*static_cast<QMouseEvent *>(event));
+    }
+
     if (!(m_aboutToScrollPastEnd && m_moreSuggestionsAreAvailable))
         return false;
 

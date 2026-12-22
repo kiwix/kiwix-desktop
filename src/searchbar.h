@@ -72,6 +72,7 @@ private slots:
     void fetchSuggestions(NewSuggestionHandlerFuncPtr callback);
     void onSuggestionHighlighted(const QModelIndex &index);
 
+    bool handleClickOutsideOfSuggestions(const QMouseEvent& event);
     QModelIndex getDefaulSuggestionIndex() const;
     QRect getCompleterRect() const;
 };
