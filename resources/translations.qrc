@@ -8,8 +8,10 @@
         <file>i18n/ca.json</file>
         <file>i18n/cs.json</file>
         <file>i18n/da.json</file>
+        <file>i18n/dag.json</file>
         <file>i18n/de.json</file>
         <file>i18n/diq.json</file>
+        <file>i18n/el.json</file>
         <file>i18n/en.json</file>
         <file>i18n/eo.json</file>
         <file>i18n/es.json</file>
@@ -17,15 +19,20 @@
         <file>i18n/fi.json</file>
         <file>i18n/fr.json</file>
         <file>i18n/gsw.json</file>
+        <file>i18n/ha.json</file>
         <file>i18n/he.json</file>
         <file>i18n/hi.json</file>
+        <file>i18n/hu.json</file>
         <file>i18n/hy.json</file>
         <file>i18n/ia.json</file>
         <file>i18n/id.json</file>
         <file>i18n/ie.json</file>
+        <file>i18n/ig.json</file>
+        <file>i18n/igl.json</file>
         <file>i18n/io.json</file>
         <file>i18n/it.json</file>
         <file>i18n/ja.json</file>
+        <file>i18n/kab.json</file>
         <file>i18n/ko.json</file>
         <file>i18n/ku-latn.json</file>
         <file>i18n/lb.json</file>
@@ -36,7 +43,9 @@
         <file>i18n/nl.json</file>
         <file>i18n/nqo.json</file>
         <file>i18n/or.json</file>
+        <file>i18n/pa.json</file>
         <file>i18n/pl.json</file>
+        <file>i18n/ps.json</file>
         <file>i18n/pt-br.json</file>
         <file>i18n/pt.json</file>
         <file>i18n/qqq.json</file>
@@ -55,11 +64,16 @@
         <file>i18n/sr-ec.json</file>
         <file>i18n/sro.json</file>
         <file>i18n/sv.json</file>
+        <file>i18n/sw.json</file>
         <file>i18n/ta.json</file>
         <file>i18n/te.json</file>
         <file>i18n/th.json</file>
+        <file>i18n/tn.json</file>
         <file>i18n/tr.json</file>
+        <file>i18n/tt-cyrl.json</file>
         <file>i18n/uk.json</file>
+        <file>i18n/yi.json</file>
+        <file>i18n/yo.json</file>
         <file>i18n/zgh.json</file>
         <file>i18n/zh-hans.json</file>
         <file>i18n/zh-hant.json</file>
