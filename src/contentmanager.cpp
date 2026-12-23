@@ -1170,7 +1170,12 @@ void ContentManager::handleZimFileInMonitoredDirDeferred(QString dir, QString fi
 {
     QMutexLocker locker(&m_updateFromDirMutex);
     DBGOUT("ContentManager::handleZimFileInMonitoredDirDeferred(" << dir << ", " << fileName << ")");
-    m_knownZimsInDir[dir][fileName].status = MonitoredZimFileInfo::PROCESS_NOW;
+    auto& zimsInDir = m_knownZimsInDir[dir];
+    if ( zimsInDir.value(fileName).status != MonitoredZimFileInfo::PROCESS_LATER ) {
+        // this deferred check is no longer relevant
+        return;
+    }
+    zimsInDir[fileName].status = MonitoredZimFileInfo::PROCESS_NOW;
     if ( handleZimFileInMonitoredDirLogged(dir, fileName) ) {
         mp_library->save();
         emit(booksChanged());
