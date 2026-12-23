@@ -147,6 +147,7 @@ ContentManager::ContentManager(Library* library)
 
     startDownloadUpdaterThread();
 
+    m_dirMonitoringPool.setMaxThreadCount(1);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
             this, &ContentManager::asyncUpdateLibraryFromDir);
 
@@ -155,6 +156,12 @@ ContentManager::ContentManager(Library* library)
 
     connect(&m_torrentFileDownloader, &MiniDownloader::downloadFailed,
             this, &ContentManager::torrentFileDownloadFailed);
+}
+
+ContentManager::~ContentManager()
+{
+    m_dirMonitoringPool.clear();
+    m_dirMonitoringPool.waitForDone();
 }
 
 void ContentManager::updateModel()
@@ -965,6 +972,23 @@ void ContentManager::setMonitoredDirectories(QStringSet dirList)
     for (auto path : m_watcher.directories()) {
         m_watcher.removePath(path);
     }
+
+    // drop the pending jobs, all directories are going to be scanned anyway
+    m_dirMonitoringPool.clear();
+    (void) QtConcurrent::run(&m_dirMonitoringPool, [=]() {
+        resetKnownZims(dirList);
+    });
+
+    for (auto dir : dirList) {
+        if (dir != "") {
+            m_watcher.addPath(dir);
+            asyncUpdateLibraryFromDir(dir);
+        }
+    }
+}
+
+void ContentManager::resetKnownZims(QStringSet dirList)
+{
     m_knownZimsInDir.clear();
     MonitoredZimFileInfo libraryZimFileInfo;
     libraryZimFileInfo.status = MonitoredZimFileInfo::ADDED_TO_THE_LIBRARY;
@@ -974,15 +998,13 @@ void ContentManager::setMonitoredDirectories(QStringSet dirList)
             for ( const auto& fname : mp_library->getLibraryZimsFromDir(dir) ) {
                 zimsInDir.insert(fname, libraryZimFileInfo);
             }
-            m_watcher.addPath(dir);
-            asyncUpdateLibraryFromDir(dir);
         }
     }
 }
 
 void ContentManager::asyncUpdateLibraryFromDir(QString dir)
 {
-    (void) QtConcurrent::run([=]() {
+    (void) QtConcurrent::run(&m_dirMonitoringPool, [=]() {
         updateLibraryFromDir(dir);
     });
 }
@@ -1147,7 +1169,6 @@ ContentManager::QStringSet ContentManager::getLibraryZims(QString dirPath) const
 
 void ContentManager::updateLibraryFromDir(QString dirPath)
 {
-    QMutexLocker locker(&m_updateFromDirMutex);
     const QDir dir(dirPath);
     const QStringSet zimsPresentInLib = getLibraryZims(dirPath);
 
@@ -1168,7 +1189,6 @@ void ContentManager::updateLibraryFromDir(QString dirPath)
 
 void ContentManager::handleZimFileInMonitoredDirDeferred(QString dir, QString fileName)
 {
-    QMutexLocker locker(&m_updateFromDirMutex);
     DBGOUT("ContentManager::handleZimFileInMonitoredDirDeferred(" << dir << ", " << fileName << ")");
     auto& zimsInDir = m_knownZimsInDir[dir];
     if ( zimsInDir.value(fileName).status != MonitoredZimFileInfo::PROCESS_LATER ) {
@@ -1189,7 +1209,9 @@ void ContentManager::deferHandlingOfZimFileInMonitoredDir(QString dir, QString f
     m_knownZimsInDir[dir][fname].status = MonitoredZimFileInfo::PROCESS_LATER;
 
     QTimer::singleShot(DEBOUNCING_DELAY_MILLISECONDS, this, [=]() {
-        handleZimFileInMonitoredDirDeferred(dir, fname);
+        (void) QtConcurrent::run(&m_dirMonitoringPool, [=]() {
+            handleZimFileInMonitoredDirDeferred(dir, fname);
+        });
     });
 }
 
