@@ -1060,7 +1060,8 @@ void ContentManager::MonitoredZimFileInfo::updateStatus(const MonitoredZimFileIn
 {
     Q_ASSERT(prevInfo.status != ADDED_TO_THE_LIBRARY);
 
-    if ( this->lastModified == prevInfo.lastModified ) {
+    if ( this->lastModified == prevInfo.lastModified
+      && this->size == prevInfo.size ) {
         this->status = UNCHANGED_KNOWN_BAD_ZIM_FILE;
     } else if ( prevInfo.status == PROCESS_LATER ) {
         this->status = DEFERRED_PROCESSING_ALREADY_PENDING;
@@ -1077,7 +1078,9 @@ ContentManager::MonitoredZimFileInfo ContentManager::getMonitoredZimFileInfo(QSt
 
     MonitoredZimFileInfo zimFileInfo;
 
-    zimFileInfo.lastModified = QFileInfo(bookPath).lastModified();
+    const QFileInfo fileInfo(bookPath);
+    zimFileInfo.lastModified = fileInfo.lastModified();
+    zimFileInfo.size = fileInfo.size();
 
     const auto& zimsInDir = m_knownZimsInDir[dir];
     const auto fileInfoEntry = zimsInDir.constFind(fileName);

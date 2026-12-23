@@ -142,6 +142,7 @@ private: // types
 
         ZimFileStatus status = PROCESS_NOW;
         QDateTime lastModified;
+        qint64 size = 0;
     };
 
     typedef QMap<QString, MonitoredZimFileInfo> ZimFileName2InfoMap;
