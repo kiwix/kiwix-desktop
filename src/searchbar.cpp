@@ -184,11 +184,7 @@ void SearchBarLineEdit::hideSuggestions()
 */
 bool SearchBarLineEdit::handleClickOutsideOfSuggestions(const QMouseEvent& event)
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const QPointF globalPos = event.globalPosition();
-#else
-    const QPointF globalPos = event.screenPos();
-#endif
     const QPoint pos = globalPos.toPoint();
     if (m_suggestionView->rect().contains(m_suggestionView->mapFromGlobal(pos)))
         return false;
