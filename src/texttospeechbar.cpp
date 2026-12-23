@@ -185,6 +185,10 @@ void TextToSpeechBar::resetSpeedComboBox()
     double savedSpeed = KiwixApp::instance()->getSavedTtsSpeed(m_speech->locale().name());
     int index = (savedSpeed - 0.25) * 4;
     ui->speedComboBox->setCurrentIndex(index);
+
+    /* If the index didn't change, onSpeedChanged() wasn't called and the
+       engine still has its default rate. */
+    m_speech->setRate(ui->speedComboBox->currentText().toDouble() - 1);
 }
 
 int TextToSpeechBar::getVoiceIndex()
