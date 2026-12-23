@@ -206,7 +206,6 @@ private: // data
     QStringList m_categories;
 
     ContentManagerModel *managerModel;
-    QMutex remoteLibraryLocker;
 
     QFileSystemWatcher m_watcher;
 
