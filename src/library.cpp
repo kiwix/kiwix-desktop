@@ -293,8 +293,15 @@ void Library::save()
 Library::QStringSet Library::getLibraryZimsFromDir(QString dir) const
 {
     QStringSet zimsInDir;
-    for (auto str : getBookIds()) {
-        auto filePath = QString::fromStdString(getBookById(str).getPath());
+    for (const auto& id : mp_library->getBooksIds()) {
+        QString filePath;
+        try {
+            // This may run outside of the GUI thread
+            const auto book = mp_library->getBookByIdThreadSafe(id);
+            filePath = QString::fromStdString(book.getPath());
+        } catch (const std::out_of_range&) {
+            continue; // the book was removed in the meantime
+        }
         if ( filePath.endsWith(BEINGDOWNLOADEDSUFFIX) )
                 continue;
         const QFileInfo fileInfo(filePath);

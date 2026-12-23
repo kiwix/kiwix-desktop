@@ -2,6 +2,7 @@
 #define CONTENTMANAGER_H
 
 #include <QObject>
+#include <QThreadPool>
 #include "library.h"
 #include "contentmanagerview.h"
 #include "opdsrequestmanager.h"
@@ -61,6 +62,7 @@ public: // types
 
 public: // functions
     ContentManager(Library* library);
+    ~ContentManager();
 
     ContentManagerView* getView() { return mp_view; }
     void setLocal(bool local);
@@ -138,10 +140,13 @@ private: // types
         };
 
         bool fileKeepsBeingModified() const;
+        bool failedRecently() const;
         void updateStatus(const MonitoredZimFileInfo& prevInfo);
 
         ZimFileStatus status = PROCESS_NOW;
         QDateTime lastModified;
+        qint64 size = 0;
+        QDateTime lastFailure;
     };
 
     typedef QMap<QString, MonitoredZimFileInfo> ZimFileName2InfoMap;
@@ -156,6 +161,7 @@ private: // functions
     void setCategories();
     void setLanguages();
     QStringSet getLibraryZims(QString dirPath) const;
+    void resetKnownZims(QStringSet dirList);
     void asyncUpdateLibraryFromDir(QString dir);
     void updateLibraryFromDir(QString dir);
     void handleDisappearedZimFiles(const QString& dirPath, const QStringSet& fileNames);
@@ -200,8 +206,12 @@ private: // data
     QMutex remoteLibraryLocker;
 
     QFileSystemWatcher m_watcher;
-    QMutex m_updateFromDirMutex;
+
+    // Directory monitoring jobs run one at a time in this single-threaded pool
+    QThreadPool m_dirMonitoringPool;
+    // Must be accessed only from m_dirMonitoringPool
     QMap<QString, ZimFileName2InfoMap> m_knownZimsInDir;
+
     MiniDownloader m_torrentFileDownloader;
 };
 
