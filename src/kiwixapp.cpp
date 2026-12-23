@@ -201,25 +201,27 @@ void KiwixApp::openZimFile(const QString &zimfile)
 
 #ifdef Q_OS_LINUX
         //  Check if user has a KDE desktop environment
-        const char *desktop = std::getenv("XDG_CURRENT_DESKTOP");
-        if(strcmp(desktop, "KDE") == 0)
+        if(qgetenv("XDG_CURRENT_DESKTOP") == "KDE")
         {
             //  Pick from local filesystem AND remote:/ network shares 
             //  Note: other desktop environments already do this because they link remotes in the fs table by default
             QUrl location = QFileDialog::getOpenFileUrl(
                 getMainWindow(), 
                 gt("open-zim"), 
-                importDir, 
+                QUrl::fromLocalFile(importDir), 
                 "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)", 
                 nullptr,
                 QFileDialog::ReadOnly,
-                QStringList() << "file" << "smb" << "remote"
+                QStringList{"file", "smb", "remote"}
             );
             if(location.isEmpty()) return;
             
             //  Check whether file is served from local network device over smb://
             if(location.scheme() == "smb")
-                qWarning("Attempting to open samba file on Linux KDE");
+            {
+                qWarning("Cannot open zim using smb. Mount network attached storage via /etc/fstab, 'mount -t cifs' or 'systemd automount' and try again.");
+                return;
+            }
             else if(location.isLocalFile())
                 _zimfile = location.toLocalFile();
         }
