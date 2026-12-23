@@ -81,7 +81,9 @@ void KiwixApp::init()
     QFontDatabase::addApplicationFont(":/fonts/Selawik/selawksb.ttf");
     QFontDatabase::addApplicationFont(":/fonts/Selawik/selawksl.ttf");
     QFontDatabase::addApplicationFont(":/fonts/Selawik/selawk.ttf");
-    setFont(QFont("Selawik"));
+    QFont font("Selawik");
+    font.setPixelSize(14); // same as in the style sheets
+    setFont(font);
 
     mp_manager = new ContentManager(&m_library);
     mp_manager->setLocal(!m_library.getBookIds().isEmpty());

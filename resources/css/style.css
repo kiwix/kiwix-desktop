@@ -55,7 +55,7 @@ SearchBar > SearchBarLineEdit {
     padding: 0;
     color: {{TEXT_SECONDARY}};
     border: none;
-    font-size: 16px;
+    font-size: 14px;
 
     max-height: 38px;
 }
@@ -110,7 +110,7 @@ ZimItemWidget * {
 }
 
 ZimItemWidget QLabel {
-    font-size: 16px;
+    font-size: 14px;
     line-height: {{ZIM_ITEM_LINE_HEIGHT}}px;
     color: {{CONTROL_TEXT}};
 }
@@ -214,7 +214,7 @@ WebViewForwardMenu::icon, WebViewBackMenu::icon {
 */
 
 QTabBar {
-    font-size: 16px;
+    font-size: 14px;
     icon-size: 24px;
     border-bottom: 1px solid {{BORDER}};
 }
@@ -321,7 +321,7 @@ TextToSpeechBar > QWidget {
     padding: 2px;
     max-height: 36px;
     color: {{INPUT_TEXT}};
-    font-size: 16px;
+    font-size: 14px;
     border: 1px solid {{BORDER}};
     border-radius: 0;
 }
@@ -570,7 +570,7 @@ TextToSpeechBar #stopButton:disabled {
 }
 
 TextToSpeechBar QComboBox::drop-down {
-    height: 22px;
+    height: 20px;
     width: 15px;
     padding: 0px 2px;
     margin: 0px;
