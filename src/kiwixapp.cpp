@@ -6,6 +6,8 @@
 #include "kiwix/tools.h"
 #include "kiwix/version.h"
 
+#include <iostream>
+
 #include <QLocale>
 #include <QLibraryInfo>
 #include <QFontDatabase>
@@ -198,7 +200,23 @@ void KiwixApp::openZimFile(const QString &zimfile)
             importDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
             if (importDir.isEmpty()) { importDir = QDir::currentPath(); }
         }
-        _zimfile = QFileDialog::getOpenFileName(getMainWindow(), gt("open-zim"), importDir, "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)");
+
+        QUrl location = QFileDialog::getOpenFileUrl(
+            getMainWindow(), 
+            gt("open-zim"), 
+            importDir, 
+            "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)", 
+            nullptr,
+            QFileDialog::ReadOnly,
+            QStringList() << "file" << "smb" << "remote"  //  Explicitly allow observation of local smb:// network shares
+        );
+
+        if(!location.isEmpty())
+        {
+            _zimfile = location.fileName();
+            std::cout << "Filenmame: " << _zimfile.toStdString() << std::endl;
+            std::cout << "Uri: " << location.toString().toStdString() << std::endl;
+        }
 
         if (_zimfile.isEmpty()) { return; }
         _zimfile = QDir::toNativeSeparators(_zimfile);
