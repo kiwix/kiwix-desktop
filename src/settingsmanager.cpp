@@ -203,7 +203,7 @@ void SettingsManager::initSettings()
     m_zoomFactor = m_settings.value("view/zoomFactor", 1).toDouble();
     m_kiwixServerIpAddress = m_settings.value("localKiwixServer/ipAddress", QString("0.0.0.0")).toString();
     m_moveToTrash = m_settings.value("moveToTrash", true).toBool();
-    m_reopenTab = m_settings.value("reopenTab", false).toBool();
+    m_reopenTab = m_settings.value("reopenTab", true).toBool();
     m_theme = static_cast<Theme>(m_settings.value("theme", static_cast<int>(Theme::System)).toInt());
     QString defaultLang = QLocale::languageToString(QLocale().language()) + '|' + QLocale().name().split("_").at(0);
 
