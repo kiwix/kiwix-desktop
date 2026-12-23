@@ -6,8 +6,6 @@
 #include "kiwix/tools.h"
 #include "kiwix/version.h"
 
-#include <iostream>
-
 #include <QLocale>
 #include <QLibraryInfo>
 #include <QFontDatabase>
@@ -207,7 +205,7 @@ void KiwixApp::openZimFile(const QString &zimfile)
         if(strcmp(desktop, "KDE") == 0)
         {
             //  Pick from local filesystem AND remote:/ network shares 
-            //  Note: other desktop environments already do this because they are included in the fs table by default
+            //  Note: other desktop environments already do this because they link remotes in the fs table by default
             QUrl location = QFileDialog::getOpenFileUrl(
                 getMainWindow(), 
                 gt("open-zim"), 
@@ -217,14 +215,13 @@ void KiwixApp::openZimFile(const QString &zimfile)
                 QFileDialog::ReadOnly,
                 QStringList() << "file" << "smb" << "remote"
             );
-            if(!location.isEmpty())
-            {
-                //  Check whether file is served from local network device over smb://
-                if(location.scheme() == "smb")
-                    std::cout << "Sambda file on Linux KDE" << std::endl;
-                else
-                    _zimfile = location.fileName();
-            }
+            if(location.isEmpty()) return;
+            
+            //  Check whether file is served from local network device over smb://
+            if(location.scheme() == "smb")
+                qWarning("Attempting to open samba file on Linux KDE");
+            else if(location.isLocalFile())
+                _zimfile = location.toLocalFile();
         }
         else
             _zimfile = QFileDialog::getOpenFileName(getMainWindow(), gt("open-zim"), importDir, "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)");
