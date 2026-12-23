@@ -858,11 +858,12 @@ void ContentManager::updateLibrary() {
         emit(booksChanged());
         return;
     }
+    const int updateId = ++m_remoteLibraryUpdateId;
     try {
         emit(pendingRequest(true));
-        m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter);
+        m_remoteLibraryManager.doUpdate(updateId, m_currentLanguage, m_categoryFilter);
     } catch (const std::runtime_error& e) {
-        handleRemoteLibraryError(e.what());
+        handleRemoteLibraryError(updateId, e.what());
     }
 }
 
@@ -878,7 +879,7 @@ QString describeInvalidCatalog(const QString& content, const QString& url)
 
 } // unnamed namespace
 
-void ContentManager::updateRemoteLibrary(const QString& content) {
+void ContentManager::updateRemoteLibrary(int updateId, const QString& content) {
     (void) QtConcurrent::run([=]() {
         const auto library = kiwix::Library::create();
         kiwix::Manager manager(library);
@@ -887,16 +888,20 @@ void ContentManager::updateRemoteLibrary(const QString& content) {
         // This is a worker thread, so let the main thread handle the result
         QMetaObject::invokeMethod(this, [=]() {
             if ( isValid ) {
-                setRemoteLibrary(library);
+                setRemoteLibrary(updateId, library);
             } else {
-                handleRemoteLibraryError(describeInvalidCatalog(content, getRemoteLibraryUrl()));
+                handleRemoteLibraryError(updateId, describeInvalidCatalog(content, getRemoteLibraryUrl()));
             }
         }, Qt::QueuedConnection);
     });
 }
 
-void ContentManager::setRemoteLibrary(kiwix::LibraryPtr library)
+void ContentManager::setRemoteLibrary(int updateId, kiwix::LibraryPtr library)
 {
+    if ( updateId != m_remoteLibraryUpdateId ) {
+        // Another update has been requested in the meantime
+        return;
+    }
     {
         QMutexLocker locker(&remoteLibraryLocker);
         mp_remoteLibrary = library;
@@ -905,8 +910,12 @@ void ContentManager::setRemoteLibrary(kiwix::LibraryPtr library)
     emit(pendingRequest(false));
 }
 
-void ContentManager::handleRemoteLibraryError(const QString& errorDetails)
+void ContentManager::handleRemoteLibraryError(int updateId, const QString& errorDetails)
 {
+    if ( updateId != m_remoteLibraryUpdateId ) {
+        // Another update has been requested in the meantime
+        return;
+    }
     qWarning() << "Failed to load the online catalog:" << errorDetails;
     // The user may have switched to the local files in the meantime
     if ( !m_local ) {

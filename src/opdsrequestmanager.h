@@ -15,21 +15,23 @@ public:
     ~OpdsRequestManager() {}
 
 public:
-    void doUpdate(const QString& currentLanguage, const QString& categoryFilter);
+    // updateId is passed back via requestReceived() or requestFailed()
+    void doUpdate(int updateId, const QString& currentLanguage, const QString& categoryFilter);
     void getLanguagesFromOpds();
     void getCategoriesFromOpds();
 
 private:
+    QPointer<QNetworkReply> mp_contentReply; // reply to the latest doUpdate()
     QNetworkReply* opdsResponseFromPath(const QString &path, const QUrlQuery &query = QUrlQuery());
 
 signals:
-    void requestReceived(const QString&);
-    void requestFailed(const QString& errorDetails);
+    void requestReceived(int updateId, const QString& content);
+    void requestFailed(int updateId, const QString& errorDetails);
     void languagesReceived(const QString&);
     void categoriesReceived(const QString&);
 
 public slots:
-    void receiveContent(QNetworkReply*);
+    void receiveContent(int updateId, QNetworkReply*);
     void receiveLanguages(QNetworkReply*);
     void receiveCategories(QNetworkReply*);
 
