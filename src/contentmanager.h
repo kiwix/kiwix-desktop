@@ -138,11 +138,13 @@ private: // types
         };
 
         bool fileKeepsBeingModified() const;
+        bool failedRecently() const;
         void updateStatus(const MonitoredZimFileInfo& prevInfo);
 
         ZimFileStatus status = PROCESS_NOW;
         QDateTime lastModified;
         qint64 size = 0;
+        QDateTime lastFailure;
     };
 
     typedef QMap<QString, MonitoredZimFileInfo> ZimFileName2InfoMap;

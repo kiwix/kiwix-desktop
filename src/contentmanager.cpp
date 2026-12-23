@@ -1030,8 +1030,8 @@ const char* monitoredDirZimFileHandlingMsgs[] = {
     "the file was added to the library",
     "the file could not be added to the library",
     "it is an unchanged known bad zim file",
-    "deferring the check of an updated bad zim file",
-    "bad zim file was updated but a deferred request to check it is pending"
+    "deferring the check of a bad zim file",
+    "a deferred request to check the bad zim file is pending"
 };
 
 #endif
@@ -1056,15 +1056,28 @@ bool ContentManager::MonitoredZimFileInfo::fileKeepsBeingModified() const
     return this->lastModified > now.addMSecs(-FILE_STABILITY_DURATION_MS);
 }
 
+bool ContentManager::MonitoredZimFileInfo::failedRecently() const
+{
+    // A file that couldn't be added is watched for changes for this long,
+    // since copying it may have only paused.
+    const qint64 RETRY_WINDOW_MS = 30000;
+
+    const QDateTime now = QDateTime::currentDateTime();
+    return this->lastFailure.isValid()
+        && this->lastFailure > now.addMSecs(-RETRY_WINDOW_MS);
+}
+
 void ContentManager::MonitoredZimFileInfo::updateStatus(const MonitoredZimFileInfo& prevInfo)
 {
     Q_ASSERT(prevInfo.status != ADDED_TO_THE_LIBRARY);
 
-    if ( this->lastModified == prevInfo.lastModified
-      && this->size == prevInfo.size ) {
-        this->status = UNCHANGED_KNOWN_BAD_ZIM_FILE;
-    } else if ( prevInfo.status == PROCESS_LATER ) {
+    if ( prevInfo.status == PROCESS_LATER ) {
         this->status = DEFERRED_PROCESSING_ALREADY_PENDING;
+    } else if ( this->lastModified == prevInfo.lastModified
+             && this->size == prevInfo.size ) {
+        this->status = prevInfo.failedRecently()
+                     ? PROCESS_LATER
+                     : UNCHANGED_KNOWN_BAD_ZIM_FILE;
     } else if ( this->fileKeepsBeingModified() ) {
         this->status = PROCESS_LATER;
     } else {
@@ -1108,7 +1121,15 @@ int ContentManager::handleZimFileInMonitoredDir(QString dir, QString fileName)
         zfi.status = addedToLib
                    ? MonitoredZimFileInfo::ADDED_TO_THE_LIBRARY
                    : MonitoredZimFileInfo::COULD_NOT_BE_ADDED_TO_THE_LIBRARY;
+        if ( !addedToLib ) {
+            zfi.lastFailure = QDateTime::currentDateTime();
+        }
         m_knownZimsInDir[dir].insert(fileName, zfi);
+        if ( !addedToLib ) {
+            // The file may still be being copied. Its further growth won't
+            // trigger QFileSystemWatcher::directoryChanged().
+            deferHandlingOfZimFileInMonitoredDir(dir, fileName);
+        }
     }
     return zfi.status;
 }
