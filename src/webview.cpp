@@ -9,6 +9,8 @@ class QMenu;
 #include "kiwixapp.h"
 #include "webpage.h"
 #include "css_constants.h"
+#include <QPointer>
+#include <QTimer>
 #include <QToolTip>
 #include <QWebEngineSettings>
 #include <QWebEngineHistory>
@@ -21,6 +23,8 @@ class QMenu;
 #include <QWebEngineScript>
 #include "kiwixwebchannelobject.h"
 #include "tableofcontentbar.h"
+
+#include <QWebEngineContextMenuRequest>
 
 zim::Entry getArchiveEntryFromUrl(const zim::Archive& archive, const QUrl& url);
 QString askForSaveFilePath(const QString& suggestedName);
@@ -174,6 +178,17 @@ bool isHTMLContent(const zim::Item& item)
     return mimeType == "text/html";
 }
 
+// An article would be saved without its images and styles, so only links to
+// other files (e.g. an .epub) can be saved.
+bool isSaveableLink(const QUrl& url)
+{
+    try {
+        return !isHTMLContent(getZimItem(url));
+    } catch (...) {
+        return false;
+    }
+}
+
 }
 
 void WebView::saveViewContent()
@@ -290,14 +305,104 @@ void WebView::wheelEvent(QWheelEvent *event) {
 }
 
 
+namespace
+{
+
+typedef WebView::SaveableMedia SaveableMedia;
+
+SaveableMedia makeSaveableMedia(const QString& actionText, const QUrl& url)
+{
+    // Anything else (e.g. external resources) can't be downloaded.
+    if (url.scheme() == "zim" || url.scheme() == "data")
+        return {actionText, url};
+    return {};
+}
+
+SaveableMedia getReportedMedia(const QWebEngineContextMenuRequest& request)
+{
+    switch (request.mediaType()) {
+    case QWebEngineContextMenuRequest::MediaTypeImage:
+        return makeSaveableMedia(gt("save-image-as"), request.mediaUrl());
+    case QWebEngineContextMenuRequest::MediaTypeVideo:
+        return makeSaveableMedia(gt("save-video-as"), request.mediaUrl());
+    case QWebEngineContextMenuRequest::MediaTypeAudio:
+        return makeSaveableMedia(gt("save-audio-as"), request.mediaUrl());
+    default:
+        return {};
+    }
+}
+
+// Script returning the type and the URL of the video or audio element at the
+// given position, even if it is covered by other elements.
+QString getCoveredMediaScript(const QPointF& pos)
+{
+    return QString(
+        "(() => {"
+        "  const e = document.elementsFromPoint(%1, %2)"
+        "                    .find(e => e instanceof HTMLMediaElement);"
+        "  return e ? [e.localName, e.currentSrc] : [];"
+        "})()").arg(pos.x()).arg(pos.y());
+}
+
+// Converts the result of the above script
+SaveableMedia getCoveredMedia(const QVariant& scriptResult)
+{
+    const auto typeAndUrl = scriptResult.toStringList();
+    if (typeAndUrl.size() != 2)
+        return {};
+
+    const bool isVideo = typeAndUrl[0] == "video";
+    return makeSaveableMedia(gt(isVideo ? "save-video-as" : "save-audio-as"),
+                             QUrl(typeAndUrl[1]));
+}
+
+} // unnamed namespace
+
 void WebView::contextMenuEvent(QContextMenuEvent *event)
 {
-    QMenu* menu;
-    if (m_linkHovered.isEmpty()) {
-        menu = createStandardContextMenu();
-    } else {
-        menu = createLinkContextMenu();
-    }
+    const QPoint globalPos = event->globalPos();
+    const auto& request = *lastContextMenuRequest();
+    const QString link = request.linkUrl().toString();
+    const auto media = getReportedMedia(request);
+
+    // Video players often cover the video with other elements (e.g. a poster
+    // shown until the video is played), in which case the web engine reports
+    // no media or only the image of the poster.
+    const QPointer<WebView> self(this);
+    const auto callback = [self, link, media, globalPos](const QVariant& result) {
+        if (!self)
+            return;
+
+        // Don't run the event loop of the menu inside of this callback.
+        QTimer::singleShot(0, self, [self, link, media, result, globalPos]() {
+            // The user may have switched to another tab in the meantime.
+            if (self->isVisible())
+                self->showContextMenu(link, media, getCoveredMedia(result), globalPos);
+        });
+    };
+    page()->runJavaScript(getCoveredMediaScript(QPointF(event->pos()) / zoomFactor()),
+                          QWebEngineScript::UserWorld, callback);
+}
+
+void WebView::showContextMenu(const QString& link,
+                              const SaveableMedia& media,
+                              const SaveableMedia& coveredMedia,
+                              const QPoint& globalPos)
+{
+    const bool hasCoveredMedia = !coveredMedia.url.isEmpty()
+                              && coveredMedia.url != media.url;
+    // The covering element may have nothing to do with the media below it
+    // (e.g. a sticky header), so the article can be saved in that case too.
+    const bool canSavePage = media.url.isEmpty() || hasCoveredMedia;
+
+    QMenu* menu = link.isEmpty() ? createStandardContextMenu(canSavePage)
+                                 : createLinkContextMenu(link);
+    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+
+    if (!media.url.isEmpty())
+        addDownloadAction(menu, media.actionText, media.url);
+    if (hasCoveredMedia)
+        addDownloadAction(menu, coveredMedia.actionText, coveredMedia.url);
 
 #if defined(QT_TEXTTOSPEECH_LIB)
     const auto app = KiwixApp::instance();
@@ -306,11 +411,11 @@ void WebView::contextMenuEvent(QContextMenuEvent *event)
         menu->addAction(app->getAction(KiwixApp::ReadTextAction));
 #endif
 
-    menu->exec(event->globalPos());
+    menu->exec(globalPos);
 }
 
 
-QMenu* WebView::createStandardContextMenu() {
+QMenu* WebView::createStandardContextMenu(bool canSavePage) {
     auto app = KiwixApp::instance();
 
     QMenu* menu = new QMenu(this);
@@ -334,28 +439,37 @@ QMenu* WebView::createStandardContextMenu() {
         KiwixApp::instance()->getTabWidget()->triggerWebPageAction(QWebEnginePage::Forward);
     });
 
-    menu->addAction(app->getAction(KiwixApp::SavePageAsAction));
+    if (canSavePage)
+        menu->addAction(app->getAction(KiwixApp::SavePageAsAction));
     return menu;
 }
 
+void WebView::addDownloadAction(QMenu* menu, const QString& text, const QUrl& url)
+{
+    const auto action = menu->addAction(text);
+    connect(action, &QAction::triggered, this, [=]() {
+        page()->download(url);
+    });
+}
 
-QMenu* WebView::createLinkContextMenu() {
+
+QMenu* WebView::createLinkContextMenu(const QString& link) {
     QMenu* menu = new QMenu(this);
 
-    if (!m_linkHovered.startsWith("zim://")) {
+    if (!link.startsWith("zim://")) {
         auto copyLinkAction = new QAction(gt("copy-link"));
         menu->addAction(copyLinkAction);
         connect(menu, &QObject::destroyed, copyLinkAction, &QObject::deleteLater);
         connect(copyLinkAction, &QAction::triggered, this, [=](bool checked) {
             Q_UNUSED(checked);
-            QApplication::clipboard()->setText(m_linkHovered);
+            QApplication::clipboard()->setText(link);
         });
         auto openLinkInWebBrowserAction = new QAction(gt("open-link-in-web-browser"));
         menu->addAction(openLinkInWebBrowserAction);
         connect(menu, &QObject::destroyed, openLinkInWebBrowserAction, &QObject::deleteLater);
         connect(openLinkInWebBrowserAction, &QAction::triggered, this, [=](bool checked) {
             Q_UNUSED(checked);
-            QDesktopServices::openUrl(m_linkHovered);
+            QDesktopServices::openUrl(link);
         });
     } else {
         auto openLinkNewTab = new QAction(gt("open-link-new-tab"));
@@ -364,8 +478,10 @@ QMenu* WebView::createLinkContextMenu() {
         connect(menu, &QObject::destroyed, openLinkNewTab, &QObject::deleteLater);
         connect(openLinkNewTab, &QAction::triggered, this, [=](bool checked) {
             Q_UNUSED(checked);
-            KiwixApp::instance()->openUrl(m_linkHovered, true);
+            KiwixApp::instance()->openUrl(link, true);
         });
+        if (isSaveableLink(QUrl(link)))
+            addDownloadAction(menu, gt("save-link-as"), QUrl(link));
     }
 
     return menu;

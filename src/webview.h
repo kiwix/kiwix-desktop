@@ -37,6 +37,13 @@ class WebView : public QWebEngineView
     Q_PROPERTY(QString zimId READ zimId NOTIFY zimIdChanged)
 
 public:
+    // Image, video or audio which can be saved from the context menu.
+    struct SaveableMedia
+    {
+        QString actionText;
+        QUrl url; // empty if there is nothing to save
+    };
+
     WebView(QWidget *parent = Q_NULLPTR);
     virtual ~WebView();
 
@@ -81,8 +88,13 @@ private slots:
 
 private:
     void addHistoryItemAction(QMenu *menu, const QWebEngineHistoryItem &item, int n) const;
-    QMenu* createStandardContextMenu();
-    QMenu* createLinkContextMenu();
+    QMenu* createStandardContextMenu(bool canSavePage);
+    QMenu* createLinkContextMenu(const QString& link);
+    void addDownloadAction(QMenu* menu, const QString& text, const QUrl& url);
+    void showContextMenu(const QString& link,
+                         const SaveableMedia& media,
+                         const SaveableMedia& coveredMedia,
+                         const QPoint& globalPos);
     QJsonObject m_headers;
     QPointer<WebView> mp_opener;
 };
