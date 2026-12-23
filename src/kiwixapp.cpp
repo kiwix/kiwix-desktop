@@ -201,23 +201,37 @@ void KiwixApp::openZimFile(const QString &zimfile)
             if (importDir.isEmpty()) { importDir = QDir::currentPath(); }
         }
 
-        QUrl location = QFileDialog::getOpenFileUrl(
-            getMainWindow(), 
-            gt("open-zim"), 
-            importDir, 
-            "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)", 
-            nullptr,
-            QFileDialog::ReadOnly,
-            QStringList() << "file" << "smb" << "remote"  //  Explicitly allow observation of local smb:// network shares
-        );
-
-        if(!location.isEmpty())
+#ifdef Q_OS_LINUX
+        //  Check if user has a KDE desktop environment
+        const char *desktop = std::getenv("XDG_CURRENT_DESKTOP");
+        if(strcmp(desktop, "KDE") == 0)
         {
-            _zimfile = location.fileName();
-            std::cout << "Filenmame: " << _zimfile.toStdString() << std::endl;
-            std::cout << "Uri: " << location.toString().toStdString() << std::endl;
+            //  Pick from local filesystem AND remote:/ network shares 
+            //  Note: other desktop environments already do this because they are included in the fs table by default
+            QUrl location = QFileDialog::getOpenFileUrl(
+                getMainWindow(), 
+                gt("open-zim"), 
+                importDir, 
+                "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)", 
+                nullptr,
+                QFileDialog::ReadOnly,
+                QStringList() << "file" << "smb" << "remote"
+            );
+            if(!location.isEmpty())
+            {
+                //  Check whether file is served from local network device over smb://
+                if(location.scheme() == "smb")
+                    std::cout << "Sambda file on Linux KDE" << std::endl;
+                else
+                    _zimfile = location.fileName();
+            }
         }
-
+        else
+            _zimfile = QFileDialog::getOpenFileName(getMainWindow(), gt("open-zim"), importDir, "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)");
+#else
+        _zimfile = QFileDialog::getOpenFileName(getMainWindow(), gt("open-zim"), importDir, "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)");
+#endif
+        
         if (_zimfile.isEmpty()) { return; }
         _zimfile = QDir::toNativeSeparators(_zimfile);
         QFileInfo fileInfo(_zimfile);
