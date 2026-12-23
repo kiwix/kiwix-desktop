@@ -222,11 +222,7 @@ void ContentManagerDelegate::paint(QPainter *painter, const QStyleOptionViewItem
     QStyleOptionViewItem eOpt = itemOption;
     if (index.column() == 1) {
         auto bFont = painter->font();
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        bFont.setWeight(60);
-#else
         bFont.setWeight(QFont::DemiBold);
-#endif
         eOpt.font = bFont;
     }
 

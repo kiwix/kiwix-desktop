@@ -17,9 +17,7 @@
     constexpr int LINUX_FD_HARDLIMIT = 4096;
     #include <sys/resource.h>
 #endif
-#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
-  #include <QWebEngineUrlScheme>
-#endif
+#include <QWebEngineUrlScheme>
 
 #ifdef Q_OS_WIN
 bool wasAppStartedFromARemoteDrive()
@@ -79,11 +77,6 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    // High DPI Scaling is enabled by default in Qt6. This attribute no longer exists in 6.0 and later
-    QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-#endif
-#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
     QWebEngineUrlScheme scheme("zim");
     scheme.setSyntax(QWebEngineUrlScheme::Syntax::Host);
     QWebEngineUrlScheme::Flags schemeFlags =
@@ -97,7 +90,6 @@ int main(int argc, char *argv[])
 #endif
     scheme.setFlags(schemeFlags);
     QWebEngineUrlScheme::registerScheme(scheme);
-#endif
     // Share the desktop User-Agent with libkiwix so that the requests it makes
     // on our behalf (e.g. book illustrations) are identified as Kiwix Desktop
     // too.

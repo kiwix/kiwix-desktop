@@ -679,9 +679,6 @@ static const char MSG_FOR_PREVENTED_RMSTAR_OPERATION[] = R"(
 
 void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash)
 {
-#if QT_VERSION < QT_VERSION_CHECK(5, 15, 0)
-    Q_UNUSED(moveToTrash);
-#endif
     const std::string dirPath = kiwix::removeLastPathElement(bookPath);
     const std::string fileGlob = kiwix::getLastPathElement(bookPath) + "*";
 
@@ -692,12 +689,10 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
 
     QDir dir(QString::fromStdString(dirPath), QString::fromStdString(fileGlob));
     for(const QString& file: dir.entryList()) {
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
         if (moveToTrash)
             QFile::moveToTrash(dir.filePath(file));
         else
-#endif
-        dir.remove(file); // moveToTrash will always be false here, no check required.
+            dir.remove(file);
     }
 }
 
@@ -770,11 +765,7 @@ void ContentManager::reallyEraseBook(const QString& id, bool moveToTrash)
 void ContentManager::eraseBook(const QString& id)
 {
     auto text = gt("delete-book-text");
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     const auto moveToTrash = getSettingsManager()->getMoveToTrash();
-#else
-    const auto moveToTrash = false; // we do not support move to trash functionality for qt versions below 5.15
-#endif
     if (moveToTrash) {
         text += formatText(gt("move-files-to-trash-text"));
     } else {
