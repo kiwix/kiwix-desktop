@@ -281,8 +281,6 @@ void DownloadManager::collectFileErrors()
 
 void DownloadManager::checkForFailure(const QString& bookId)
 {
-    collectFileErrors();
-
     const auto ds = getDownloadState(bookId);
     if ( !ds || !ds->torrentHandle.is_valid() || !ds->mustReportFailure )
         return;
@@ -292,6 +290,11 @@ void DownloadManager::checkForFailure(const QString& bookId)
     // reported as being downloaded though nothing is downloaded any more.
     const auto th = ds->torrentHandle;
     const auto st = th.status();
+
+    // This must be done after obtaining the status. Otherwise an error occurring
+    // in between would be reported without its reason.
+    collectFileErrors();
+
     const bool isInUploadMode = bool(st.flags & lt::torrent_flags::upload_mode);
     if ( !st.errc && !isInUploadMode )
         return;
