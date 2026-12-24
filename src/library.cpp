@@ -90,8 +90,8 @@ QIcon Library::getBookIcon(const QString &zimId)
         QPixmap pixmap;
         pixmap.loadFromData((const uchar*)content.data(), content.size());
         return QIcon(pixmap);
-    } 
-    catch (...) 
+    }
+    catch (...)
     {
         return defaultIcon;
     }
@@ -150,11 +150,7 @@ std::string dropSuffix(const std::string& str, const std::string& suffix)
 
 std::string Library::getBookFilePath(const QString& bookId) const
 {
-    const auto& book = getBookById(bookId);
-    const std::string bookPath = book.getPath();
-    return getBookDownloadId(bookId).empty()
-         ? bookPath
-         : dropSuffix(bookPath, BEINGDOWNLOADEDSUFFIX);
+    return dropSuffix(getBookById(bookId).getPath(), BEINGDOWNLOADEDSUFFIX);
 }
 
 void Library::addBookBeingDownloaded(const kiwix::Book& book, QString downloadDir)
@@ -266,6 +262,12 @@ bool Library::isBeingDownloadedByUs(QString path) const
     } catch ( const std::out_of_range& ) {
         return false;
     }
+}
+
+bool Library::isBookBeingDownloaded(const QString& bookId) const
+{
+    const auto path = QString::fromStdString(getBookById(bookId).getPath());
+    return path.endsWith(BEINGDOWNLOADEDSUFFIX);
 }
 
 void Library::addBookmark(kiwix::Bookmark &bookmark)

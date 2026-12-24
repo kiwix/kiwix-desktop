@@ -43,6 +43,7 @@ public:
     void addBookToLibrary(kiwix::Book& book);
     void addBookBeingDownloaded(const kiwix::Book& book, QString downloadDir);
     bool isBeingDownloadedByUs(QString path) const;
+    bool isBookBeingDownloaded(const QString& bookId) const;
     void updateBookBeingDownloaded(const QString& bookId, const QString& bookPath);
     std::string getBookFilePath(const QString& bookId) const;
     // Id of the download of the book (empty if the book isn't being downloaded)

@@ -242,8 +242,7 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
 void DownloadManager::restoreDownloads()
 {
     for ( const auto& bookId : mp_library->getBookIds() ) {
-        const auto downloadId = mp_library->getBookDownloadId(bookId);
-        if ( ! downloadId.empty() ) {
+        if ( mp_library->isBookBeingDownloaded(bookId) ) {
             const kiwix::Book& book = mp_library->getBookById(bookId);
             const auto newDownload = restoreDownload(book);
             m_downloads.set(bookId, newDownload);
