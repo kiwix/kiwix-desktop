@@ -225,16 +225,16 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
 
     // A download that cannot be restored is left without a torrent handle.
     // It is then reported as disappeared by the download updater thread.
-        try {
-            const auto p = makeLibtorrentParams(b);
-            const auto th = m_libtorrentSession.add_torrent(p);
-            th.force_recheck();
-            th.pause();
-            d->torrentHandle = th;
-        } catch ( const std::exception& e ) {
-            std::cerr << "Failed to restore the download of book "
-                      << b.getId() << ": " << e.what() << std::endl;
-        }
+    try {
+        const auto p = makeLibtorrentParams(b);
+        const auto th = m_libtorrentSession.add_torrent(p);
+        th.force_recheck();
+        th.pause();
+        d->torrentHandle = th;
+    } catch ( const std::exception& e ) {
+        std::cerr << "Failed to restore the download of book "
+                  << b.getId() << ": " << e.what() << std::endl;
+    }
 
     return d;
 }
