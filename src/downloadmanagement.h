@@ -205,7 +205,7 @@ private: // functions
     void resumeDownload(const QString& bookId);
     void updateDownload(QString bookId);
     void cancelDownload(const QString& bookId);
-    std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b, const std::string& downloadId);
+    std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b);
     void requestDownloadUpdates();
 
 private: // data

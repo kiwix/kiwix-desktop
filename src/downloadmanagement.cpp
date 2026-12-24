@@ -26,11 +26,6 @@ std::string toHexString(lt::sha1_hash const& s)
 	return ret.str();
 }
 
-bool isLibtorrentDownloadId(const std::string& downloadId)
-{
-    return downloadId.substr(0, LTPREFIX.size()) == LTPREFIX;
-}
-
 std::string getDirPath(const std::string& path)
 {
     QFileInfo f(QString::fromStdString(path));
@@ -224,13 +219,12 @@ lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
 
 } // unnamed namespace
 
-std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b, const std::string& downloadId)
+std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b)
 {
     const auto d = std::make_shared<DownloadState>(DownloadState::PAUSED);
 
     // A download that cannot be restored is left without a torrent handle.
     // It is then reported as disappeared by the download updater thread.
-    if ( isLibtorrentDownloadId(downloadId) ) {
         try {
             const auto p = makeLibtorrentParams(b);
             const auto th = m_libtorrentSession.add_torrent(p);
@@ -241,7 +235,6 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
             std::cerr << "Failed to restore the download of book "
                       << b.getId() << ": " << e.what() << std::endl;
         }
-    }
 
     return d;
 }
@@ -252,7 +245,7 @@ void DownloadManager::restoreDownloads()
         const auto downloadId = mp_library->getBookDownloadId(bookId);
         if ( ! downloadId.empty() ) {
             const kiwix::Book& book = mp_library->getBookById(bookId);
-            const auto newDownload = restoreDownload(book, downloadId);
+            const auto newDownload = restoreDownload(book);
             m_downloads.set(bookId, newDownload);
         }
     }
