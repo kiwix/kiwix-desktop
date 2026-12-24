@@ -202,5 +202,7 @@
 	"theme": "Label for the theme selection setting.",
 	"theme-system": "Option for following the system theme.",
 	"theme-light": "Option for using the light theme.",
-	"theme-dark": "Option for using the dark theme."
+	"theme-dark": "Option for using the dark theme.",
+	"overwrite-file": "Title of the message box asking whether to overwrite an existing file.",
+	"overwrite-file-text": "Text of the message box asking whether to overwrite an existing file. <code><nowiki>{{FILE}}</nowiki></code> is replaced with the name of the file."
 }

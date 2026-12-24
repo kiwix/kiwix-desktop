@@ -25,14 +25,24 @@ QWebEngineScript getScript(QString filename,
     return script;
 }
 
+bool confirmOverwriting(const QString& filePath)
+{
+    const QString text = gt("overwrite-file-text")
+                            .replace("{{FILE}}", QFileInfo(filePath).fileName().toHtmlEscaped());
+    return showKiwixMessageBox(gt("overwrite-file"), text,
+                               KiwixApp::instance()->getMainWindow(),
+                               gt("yes"), gt("no")) == KiwixMessageBox::YesClicked;
+}
+
 }
 
 QString askForSaveFilePath(const QString& suggestedName)
 {
     const auto app = KiwixApp::instance();
     const QString suggestedPath = app->getPrevSaveDir() + "/" + suggestedName;
-    const QString extension = suggestedName.section(".", -1);
-    const QString filter = extension.isEmpty() ? "" : "(*." + extension + ")";
+    const QString suffix = QFileInfo(suggestedName).suffix();
+    const QString extension = suffix.isEmpty() ? "" : "." + suffix;
+    const QString filter = extension.isEmpty() ? "" : "(*" + extension + ")";
     QString fileName = QFileDialog::getSaveFileName(
             app->getMainWindow(), gt("save-file-as-window-title"),
             suggestedPath, filter);
@@ -40,8 +50,11 @@ QString askForSaveFilePath(const QString& suggestedName)
     if (fileName.isEmpty())
         return QString();
 
-    if (!fileName.endsWith(extension)) {
+    if (!fileName.endsWith(extension, Qt::CaseInsensitive)) {
         fileName.append(extension);
+        // The dialog could only ask about overwriting the name it returned.
+        if (QFileInfo::exists(fileName) && !confirmOverwriting(fileName))
+            return QString();
     }
     app->savePrevSaveDir(QFileInfo(fileName).absolutePath());
     return fileName;
