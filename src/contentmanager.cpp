@@ -636,9 +636,8 @@ void ContentManager::torrentFileDownloadFailed(QString id, QString url)
 void ContentManager::startDownload(QString id)
 {
     const kiwix::Book book = mp_library->getBookById(id);
-    std::string downloadId;
     try {
-        downloadId = DownloadManager::startDownload(book);
+        DownloadManager::startDownload(book);
     } catch ( const KiwixAppError& err ) {
         DownloadManager::addRequest(DownloadState::CANCEL, id);
         emit error(err.summary(), err.details());

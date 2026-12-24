@@ -17,15 +17,6 @@
 namespace
 {
 
-const std::string LTPREFIX = "libtorrent:";
-
-std::string toHexString(lt::sha1_hash const& s)
-{
-	std::stringstream ret;
-	ret << s;
-	return ret.str();
-}
-
 std::string getDirPath(const std::string& path)
 {
     QFileInfo f(QString::fromStdString(path));
@@ -379,21 +370,18 @@ void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, cons
     checkThatBookCanBeSaved(book, downloadDirPath);
 }
 
-std::string DownloadManager::startDownload(const kiwix::Book& book)
+void DownloadManager::startDownload(const kiwix::Book& book)
 {
     const QString bookId = QString::fromStdString(book.getId());
     try {
         const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
-        const auto torrentHash = toHexString(params.ti->info_hashes().get_best());
-        return LTPREFIX + torrentHash;
     } catch ( const std::exception& e ) {
         std::cerr << "Failed to start the download of book " << book.getId()
                   << ": " << e.what() << std::endl;
         throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
     }
-    return ""; // unreachable
 }
 
 void DownloadManager::addRequest(Action action, QString bookId)
