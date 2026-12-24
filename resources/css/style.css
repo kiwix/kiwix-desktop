@@ -9,8 +9,8 @@ QWidget {
 */
 
 TopWidget {
-    min-height: 48px;
-    max-height: 48px;
+    min-height: 44px;
+    max-height: 44px;
     margin: 0;
     padding: 5px;
     border: none;
@@ -25,8 +25,8 @@ TopWidget::separator {
 
 QToolButton {
     background: none;
-    height: 40px;
-    width: 40px;
+    height: 36px;
+    width: 36px;
     border: none;
 }
 
@@ -36,7 +36,7 @@ SearchBar {
     border: {{SEARCH_BAR_BORDER}}px solid {{BORDER}};
     border-radius: 3px;
 
-    max-height: 40px;
+    max-height: 36px;
 }
 
 SearchBar > QLabel#searchIcon {
@@ -45,8 +45,8 @@ SearchBar > QLabel#searchIcon {
     background-color: none;
     margin: 0px 6px;
 
-    max-height: 38px;
-    max-width: 38px;
+    max-height: 34px;
+    max-width: 34px;
 }
 
 SearchBar > SearchBarLineEdit {
@@ -55,17 +55,17 @@ SearchBar > SearchBarLineEdit {
     padding: 0;
     color: {{TEXT_SECONDARY}};
     border: none;
-    font-size: 16px;
+    font-size: 14px;
 
-    max-height: 38px;
+    max-height: 34px;
 }
 
 SearchBar > QToolButton {
     padding: 0;
     border: 0 solid {{PAGE_BACKGROUND}};
     background-color: none;
-    max-height: 38px;
-    max-width: 38px;
+    max-height: 34px;
+    max-width: 34px;
 }
 
 SearchBar > QToolButton:pressed,
@@ -110,7 +110,7 @@ ZimItemWidget * {
 }
 
 ZimItemWidget QLabel {
-    font-size: 16px;
+    font-size: 14px;
     line-height: {{ZIM_ITEM_LINE_HEIGHT}}px;
     color: {{CONTROL_TEXT}};
 }
@@ -167,8 +167,8 @@ QMenu {
 
 QMenu::item {
     min-width: 320px;
-    min-height: 40px;
-    max-height: 40px;
+    min-height: 32px;
+    max-height: 32px;
     border: 1px solid transparent;
     padding: 2px 12px 2px 40px;     /* top right bottom left */
     color: {{CONTROL_TEXT}};
@@ -177,7 +177,7 @@ QMenu::item {
 
 QMenu::icon {
     min-width: 40px;
-    min-height: 40px;
+    min-height: 32px;
 }
 
 QMenu::item:selected {
@@ -214,7 +214,7 @@ WebViewForwardMenu::icon, WebViewBackMenu::icon {
 */
 
 QTabBar {
-    font-size: 16px;
+    font-size: 14px;
     icon-size: 24px;
     border-bottom: 1px solid {{BORDER}};
 }
@@ -321,7 +321,7 @@ TextToSpeechBar > QWidget {
     padding: 2px;
     max-height: 36px;
     color: {{INPUT_TEXT}};
-    font-size: 16px;
+    font-size: 14px;
     border: 1px solid {{BORDER}};
     border-radius: 0;
 }
@@ -570,7 +570,7 @@ TextToSpeechBar #stopButton:disabled {
 }
 
 TextToSpeechBar QComboBox::drop-down {
-    height: 22px;
+    height: 20px;
     width: 15px;
     padding: 0px 2px;
     margin: 0px;

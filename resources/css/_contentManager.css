@@ -58,7 +58,7 @@ QHeaderView::section {
     border-width: 0px 0px 2px;
     border-color: {{HEADER_BORDER}};
     border-style: plain;
-    font-size: 16px;
+    font-size: 14px;
     font-family: 'Selawik';
     padding: 4px;
     /* room for the sort arrow, drawn at the left of the section */
