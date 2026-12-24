@@ -553,7 +553,6 @@ void ContentManager::downloadCompleted(QString bookId, QString path)
     // removing book url so that download link in kiwix-serve is not displayed.
     bCopy.setUrl(kiwix::Book::AcquisitionLinkKind::DIRECT, "");
     mp_library->getKiwixLibrary()->addOrUpdateBook(bCopy);
-    mp_library->setBookDownloadId(bookId, "");
     mp_library->save();
     mp_library->bookmarksChanged();
     if (!m_local) {
@@ -646,8 +645,6 @@ void ContentManager::startDownload(QString id)
         return;
     }
 
-    mp_library->setBookDownloadId(id, downloadId);
-    mp_library->save();
     emit(oneBookChanged(id));
 }
 
