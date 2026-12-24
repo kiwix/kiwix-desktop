@@ -55,7 +55,6 @@ public:
     bool readBookMarksFile(const std::string& filename);
     void save();
     kiwix::LibraryPtr getKiwixLibrary() { return mp_library; }
-public slots:
     const kiwix::Book& getBookById(QString id) const;
 
 signals:
