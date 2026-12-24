@@ -6,7 +6,7 @@
 
 lessThan(QT_MAJOR_VERSION, 6): error("Qt6 is required")
 
-QT       += core gui network
+QT       += core gui widgets network
 QT       += webenginewidgets webchannel openglwidgets quick
 QT       += printsupport
 qtHaveModule(texttospeech): QT += texttospeech
@@ -19,8 +19,6 @@ win32 {
 DETECT_WSL = $$system(test -f /proc/sys/fs/binfmt_misc/WSLInterop && echo true || echo false)
 equals(DETECT_WSL , "true"): CONFIG += nostrip
 CONFIG += link_pkgconfig
-
-greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 TARGET = kiwix-desktop
 TEMPLATE = app

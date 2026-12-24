@@ -27,11 +27,7 @@
 #include <QMessageBox>
 #if defined(Q_OS_WIN)
 #include <QWindow>
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-#include <QtPlatformHeaders\QWindowsWindowFunctions>
-#else
 #include <qpa/qplatformwindow_p.h>
-#endif
 #endif
 
 const QString DEFAULT_SAVE_DIR = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
@@ -76,11 +72,7 @@ void KiwixApp::init()
         return;
     }
 
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    QString path = QLibraryInfo::location(QLibraryInfo::TranslationsPath);
-#else
     QString path = QLibraryInfo::path(QLibraryInfo::TranslationsPath);
-#endif
     loadAndInstallTranslations(m_qtTranslator, "qt", path);
     loadAndInstallTranslations(m_appTranslator, "kiwix-desktop", ":/i18n/");
 
@@ -114,14 +106,10 @@ void KiwixApp::init()
 #ifdef Q_OS_WIN
     QWindow *window = mp_mainWindow->windowHandle();
     if (window) {
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        QWindowsWindowFunctions::setHasBorderInFullScreen(window, true);
-#else
         auto nativeWindow = window->nativeInterface<QNativeInterface::Private::QWindowsWindow>();
         if (nativeWindow) {
             nativeWindow->setHasBorderInFullScreen(true);
         }
-#endif
     }
 #endif
     connect(this, &QtSingleApplication::messageReceived, this, [=](const QString &message) {
@@ -245,12 +233,8 @@ void KiwixApp::printPage()
         }
         delete printer;
     };
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        webview->page()->print(printer, onPrintFinished);
-#else
         webview->print(printer);
         connect(webview, &QWebEngineView::printFinished, this, onPrintFinished);
-#endif
     }
 }
 

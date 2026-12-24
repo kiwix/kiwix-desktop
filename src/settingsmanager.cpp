@@ -208,8 +208,6 @@ void SettingsManager::initSettings()
     QString defaultLang = QLocale::languageToString(QLocale().language()) + '|' + QLocale().name().split("_").at(0);
 
     /*
-     * Qt5 & Qt6 have slightly different behaviors with regards to initializing QVariant.
-     * The below approach is specifically chosen to work with both versions.
      * m_langList initialized with defaultLang should be of the form:
      *
      * (QVariant(QString, "English|en"))
@@ -218,9 +216,7 @@ void SettingsManager::initSettings()
      *
      * QList(QVariant(QChar, 'E'), QVariant(QChar, 'n'), QVariant(QChar, 'g'), ...
      */
-    QList<QString> defaultLangList; // Qt5 QList doesn't support supplying a constructor list
-    defaultLangList.append(defaultLang);
-    QVariant defaultLangVariant(defaultLangList);
+    const QVariant defaultLangVariant(QStringList{defaultLang});
     m_langList = m_settings.value("language", defaultLangVariant).toList();
 
     m_categoryList = m_settings.value("category", {}).toStringList();

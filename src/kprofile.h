@@ -3,13 +3,7 @@
 
 #include <QWebEngineProfile>
 #include <QWebEngineUrlRequestInterceptor>
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-#include <QWebEngineDownloadItem>
-typedef QWebEngineDownloadItem WebEngineDownloadType;
-#else
 #include <QWebEngineDownloadRequest>
-typedef QWebEngineDownloadRequest WebEngineDownloadType;
-#endif
 
 #include "urlschemehandler.h"
 
@@ -25,10 +19,10 @@ private:
 signals:
 
 private slots:
-    void startDownload(WebEngineDownloadType*);
+    void startDownload(QWebEngineDownloadRequest*);
     void downloadFinished();
-    void saveFile(WebEngineDownloadType*);
-    void openFile(WebEngineDownloadType*);
+    void saveFile(QWebEngineDownloadRequest*);
+    void openFile(QWebEngineDownloadRequest*);
 };
 
 /**
