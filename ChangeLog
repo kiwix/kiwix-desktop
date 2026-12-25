@@ -1,8 +1,45 @@
 kiwix-desktop 2.6.0
 ===================
 
+General:
+* FIX: Crash at startup with the Windows 11 style (@Dishan18 #1556)
+* FIX: Window disappearing when opening the first local ZIM file (@Monier-Ayman #1454)
+* FIX: Glitch with the first tab when launching with a ZIM file (@Sriram-Nambiar #1486)
+* FIX: Host portal registration and console warnings on Linux (@Monier-Ayman #1560)
+* FIX: Oversized UI (@Dishan18 #1260)
+* FIX: Open external links in the browser only on user click (@pawank925 #1386)
+* FIX: Do not start the application to display help or version (@Monier-Ayman #1561)
+* FIX: Extension added to the name of a saved file (@hamazaspavetisyan #1650)
+* FIX: Start the Text-to-Speech engine only when needed (@fasiho7 #1370)
+* FIX: Wrong Text-to-Speech language for many ZIM files (@justpriyanshu #1635)
+* FIX: WebGL support in the AppImage (@veloman-yunkan #1477)
+* NEW: Dark theme (@Monier-Ayman @Dishan18 #318 #1522)
+* NEW: Support the Fetch API in ZIM content, with Qt 6.6+ (@jasontitus #1476)
+* NEW: Camera access from ZIM content with user consent (@Monier-Ayman #1569)
+* NEW: Better screen reader accessibility (@Monier-Ayman #1083)
+* NEW: Reopen tabs from the previous session by default (@ford-jones #1660)
+* NEW: Warn about a low file descriptor limit on Linux (@ford-jones #1493)
+
+Search(es):
+* FIX: Pass clicks outside of the suggestions on to the widget below (@hamazaspavetisyan #1200)
+* FIX: Suggestions list blinking while typing (@Monier-Ayman #1617)
+
+Library:
+* FIX: Do not open the ZIM files of all bookmarks at startup (@Dishan18 #1306)
+* FIX: Close all tabs of a deleted book (@Dishan18 #1634)
+* FIX: Add ZIM files still being copied to the monitored directory (@justpriyanshu #1645)
+* FIX: Open online files at startup if there is no valid local ZIM file (@Monier-Ayman #1413)
+* FIX: Clean up after downloads which can't be restored (@Monier-Ayman #1613)
+* NEW: Downloads based on libtorrent instead of aria2c (@veloman-yunkan @hamazaspavetisyan #1463 #1464 #1597)
+* NEW: Use the /catalog/v3 OPDS feeds (@hamazaspavetisyan #1595)
+* NEW: Local library stored in library.opds instead of library.xml (@hamazaspavetisyan #1539)
+* NEW: Proper User-Agent for requests to Kiwix servers (@Reitzzz @justpriyanshu #1521 #1612)
+
 Compilation, CI, CD:
-* FIX: Desktop entry name and AppStream metadata for Flathub publishing (#1450)
+* FIX: Desktop entry name and AppStream metadata for Flathub publishing (@Monier-Ayman #1450)
+* NEW: Require Qt6, remove Qt5 support (@kelson42 @hamazaspavetisyan #1300 #1662)
+* NEW: Require libkiwix 15 (@kelson42 #1557)
+* NEW: Windows 2025 and up-to-date container images in the CI (@kelson42 #1462 #1466)
 
 kiwix-destkop 2.5.1
 ===================
