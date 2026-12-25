@@ -11,9 +11,7 @@ QString OpdsRequestManager::getCatalogHost()
     const char* const envVarVal = getenv("KIWIX_CATALOG_HOST");
     return envVarVal
          ? envVarVal
-         // TODO: switch back to "opds.library.kiwix.org" before the release
-         // (the /catalog/v3 feeds are only served by the nightly catalog yet)
-         : "opds.nightly.library.kiwix.org";
+         : "opds.library.kiwix.org";
 }
 
 int OpdsRequestManager::getCatalogPort()
