@@ -22,6 +22,19 @@
     </p>
   </description>
   <releases>
+    <release version="2.6.0" date="2026-12-25">
+      <url type="details">https://github.com/kiwix/kiwix-desktop/releases/tag/2.6.0</url>
+      <description>
+        <p>Most important improvements:</p>
+        <ul>
+          <li>Dark theme</li>
+          <li>New download manager based on BitTorrent</li>
+          <li>Reopen the tabs of the previous session by default</li>
+          <li>Camera access for ZIM content, with user consent</li>
+          <li>Better screen reader support</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.5.1" date="2026-01-04">
       <url type="details">https://github.com/kiwix/kiwix-desktop/releases/tag/2.5.1</url>
       <description>
