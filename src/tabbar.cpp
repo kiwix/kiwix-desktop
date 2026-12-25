@@ -114,7 +114,10 @@ void TabBar::setNewTabButton(QAction* newTabAction)
     int idx = addTab("");
     setTabEnabled(idx, false);
     setTabButton(idx, QTabBar::LeftSide, tb);
-    tabButton(idx, QTabBar::RightSide)->deleteLater();
+    // The style decides on which side the close button is, so there may be
+    // no button on the right side.
+    if (QWidget *closeButton = tabButton(idx, QTabBar::RightSide))
+        closeButton->deleteLater();
     setTabButton(idx, QTabBar::RightSide, Q_NULLPTR);
     adjustTabButtonPositions();
 }
@@ -256,7 +259,9 @@ QString TabBar::currentArticleTitle()
 
 QSize TabBar::tabSizeHint(int index) const
 {
-    QWidget *w = mp_stackedWidget->widget(index);
+    // Qt may call this from the QTabBar setters used in our constructor,
+    // i.e. before setStackedWidget() has been called.
+    QWidget *w = mp_stackedWidget ? mp_stackedWidget->widget(index) : nullptr;
 
     if ((w && qobject_cast<ContentManagerView*>(w)) || index >= count() - 1)
         return QSize(36, 36); // the "Library" tab is only icon
