@@ -86,6 +86,11 @@ public: // data
     // Invalid if the download hasn't been started yet or couldn't be restored
     // at startup
     lt::torrent_handle torrentHandle;
+
+    // Whether the download has really started in this session. Unlike the
+    // validity of torrentHandle, this doesn't change on cancellation.
+    bool hasStarted = false;
+
     double progress = 0;
     QString completedLength;
 

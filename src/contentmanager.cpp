@@ -741,10 +741,16 @@ void ContentManager::cancelBook(const QString& id)
 
 void ContentManager::downloadWasCancelled(const QString& id)
 {
+    const auto ds = getDownloadState(id);
+    const bool mayHaveFiles = ds && (ds->hasStarted || ds->isRestored());
+
     removeDownload(id);
 
-    // incompleted downloaded file should be perma deleted
-    eraseBookFilesFromComputer(mp_library->getBookFilePath(id), false);
+    // incompleted downloaded file should be perma deleted. However, if the
+    // download never started, any matching files don't belong to it.
+    if ( mayHaveFiles ) {
+        eraseBookFilesFromComputer(mp_library->getBookFilePath(id), false);
+    }
     mp_library->removeBookFromLibraryById(id);
     mp_library->save();
     if (m_local) {
