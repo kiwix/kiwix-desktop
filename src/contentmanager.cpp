@@ -678,6 +678,18 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
     }
 }
 
+// Unlike eraseBookFilesFromComputer(), erases only the files that a download
+// may have created, since there may be other files with similar names.
+void ContentManager::eraseDownloadFilesFromComputer(const std::string& bookPath)
+{
+    const QString path = QString::fromStdString(bookPath);
+
+    // Older versions used aria2 for downloading, which created extra files
+    for ( const char* suffix : {"", ".aria2", ".meta4", ".meta4.aria2"} ) {
+        QFile::remove(path + suffix);
+    }
+}
+
 QString formatText(QString text)
 {
     QString finalText = "<br><br><i>";
@@ -749,7 +761,7 @@ void ContentManager::downloadWasCancelled(const QString& id)
     // incompleted downloaded file should be perma deleted. However, if the
     // download never started, any matching files don't belong to it.
     if ( mayHaveFiles ) {
-        eraseBookFilesFromComputer(mp_library->getBookFilePath(id), false);
+        eraseDownloadFilesFromComputer(mp_library->getBookFilePath(id));
     }
     mp_library->removeBookFromLibraryById(id);
     mp_library->save();

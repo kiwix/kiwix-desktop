@@ -156,6 +156,7 @@ private: // functions
     // reallyEraseBook() doesn't ask for confirmation (unlike eraseBook())
     void reallyEraseBook(const QString& id, bool moveToTrash);
     void eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash);
+    void eraseDownloadFilesFromComputer(const std::string& bookPath);
     void updateModel();
     void setCategories();
     void setLanguages();
