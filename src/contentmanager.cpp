@@ -126,6 +126,7 @@ ContentManager::ContentManager(Library* library)
         setLanguages();
     });
     connect(&m_remoteLibraryManager, &OpdsRequestManager::requestReceived, this, &ContentManager::updateRemoteLibrary);
+    connect(&m_remoteLibraryManager, &OpdsRequestManager::requestFailed, this, &ContentManager::handleRemoteLibraryError);
     connect(mp_view->getView(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(onCustomContextMenu(const QPoint &)));
     connect(this, &ContentManager::pendingRequest, mp_view, &ContentManagerView::showLoader);
     connect(treeView, &QTreeView::doubleClicked, this, &ContentManager::openBookWithIndex);
@@ -859,7 +860,9 @@ void ContentManager::updateLibrary() {
     try {
         emit(pendingRequest(true));
         m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter);
-    } catch (std::runtime_error&) {}
+    } catch (const std::runtime_error& e) {
+        handleRemoteLibraryError(e.what());
+    }
 }
 
 void ContentManager::updateRemoteLibrary(const QString& content) {
@@ -871,6 +874,15 @@ void ContentManager::updateRemoteLibrary(const QString& content) {
         emit(this->booksChanged());
         emit(this->pendingRequest(false));
     });
+}
+
+void ContentManager::handleRemoteLibraryError(const QString& errorDetails)
+{
+    qWarning() << "Failed to load the online catalog:" << errorDetails;
+    // The user may have switched to the local files in the meantime
+    if ( !m_local ) {
+        mp_view->showError(gt("catalog-error-text"));
+    }
 }
 
 void ContentManager::updateLanguages(const QString& content) {

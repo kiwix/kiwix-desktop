@@ -600,8 +600,15 @@ ContentManagerView,
 ContentManagerSide,
 #stackedWidget,
 #contents,
-#loading {
+#loading,
+#error {
     background-color: {{PAGE_BACKGROUND}};
+}
+
+#errorText {
+    font-family: 'Selawik';
+    font-size: 16px;
+    background-color: transparent;
 }
 
 /* The settings page is drawn like its tab. */

@@ -19,6 +19,7 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     mp_ui->stackedWidget->setAttribute(Qt::WA_StyledBackground, true);
     mp_ui->contents->setAttribute(Qt::WA_StyledBackground, true);
     mp_ui->loading->setAttribute(Qt::WA_StyledBackground, true);
+    mp_ui->error->setAttribute(Qt::WA_StyledBackground, true);
 
     auto applyStyle = [this]() {
         mp_ui->m_view->setStyleSheet(themeAwareCss(":/css/_contentManager.css"));
@@ -34,7 +35,7 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     mp_ui->m_view->setCursor(Qt::PointingHandCursor);
 
     loader = new KiwixLoader(mp_ui->loading);
-    mp_ui->stackedWidget->setCurrentIndex(0);
+    mp_ui->stackedWidget->setCurrentWidget(mp_ui->contents);
 
     connect(mp_ui->m_view, &QTreeView::clicked, this, &ContentManagerView::onClicked);
     connect(mp_ui->m_view, &QTreeView::expanded, this, &ContentManagerView::onExpanded);
@@ -69,12 +70,19 @@ void ContentManagerView::paintGL()
 
 void ContentManagerView::showLoader(bool show)
 {
-    mp_ui->stackedWidget->setCurrentIndex(show);
+    mp_ui->stackedWidget->setCurrentWidget(show ? mp_ui->loading : mp_ui->contents);
     if (show) {
         loader->startAnimation();
     } else {
         loader->stopAnimation();
     }
+}
+
+void ContentManagerView::showError(const QString& text)
+{
+    loader->stopAnimation();
+    mp_ui->errorText->setText(text);
+    mp_ui->stackedWidget->setCurrentWidget(mp_ui->error);
 }
 
 void ContentManagerView::onClicked(QModelIndex index)

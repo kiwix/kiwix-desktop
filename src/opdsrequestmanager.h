@@ -24,6 +24,7 @@ private:
 
 signals:
     void requestReceived(const QString&);
+    void requestFailed(const QString& errorDetails);
     void languagesReceived(const QString&);
     void categoriesReceived(const QString&);
 

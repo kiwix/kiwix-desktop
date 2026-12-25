@@ -87,6 +87,17 @@ QString replyContent(QNetworkReply *mp_reply)
     return content;
 }
 
+// Technical description of the failure, intended for the log
+QString getErrorDetails(const QNetworkReply& reply)
+{
+    const auto httpStatus = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute);
+    return QString("%1 (error code: %2, HTTP status: %3, URL: %4)")
+               .arg(reply.errorString(),
+                    QString::number(reply.error()),
+                    httpStatus.isValid() ? httpStatus.toString() : "none",
+                    reply.url().toString(QUrl::FullyEncoded));
+}
+
 void OpdsRequestManager::receiveLanguages(QNetworkReply *mp_reply)
 {
     emit(languagesReceived(replyContent(mp_reply)));
@@ -99,6 +110,12 @@ void OpdsRequestManager::receiveCategories(QNetworkReply *mp_reply)
 
 void OpdsRequestManager::receiveContent(QNetworkReply *mp_reply)
 {
+    if (mp_reply->error() != QNetworkReply::NoError) {
+        const auto details = getErrorDetails(*mp_reply);
+        mp_reply->deleteLater();
+        emit(requestFailed(details));
+        return;
+    }
     emit(requestReceived(replyContent(mp_reply)));
 }
 

@@ -25,6 +25,7 @@ public:
 
 public slots:
     void showLoader(bool show);
+    void showError(const QString& text);
     void onClicked(QModelIndex index);
     void onExpanded(QModelIndex index);
     void updateSizeHint();
