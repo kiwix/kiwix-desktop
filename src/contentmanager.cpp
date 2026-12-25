@@ -127,6 +127,7 @@ ContentManager::ContentManager(Library* library)
     });
     connect(&m_remoteLibraryManager, &OpdsRequestManager::requestReceived, this, &ContentManager::updateRemoteLibrary);
     connect(&m_remoteLibraryManager, &OpdsRequestManager::requestFailed, this, &ContentManager::handleRemoteLibraryError);
+    connect(mp_view, &ContentManagerView::retryRequested, this, &ContentManager::updateLibrary);
     connect(mp_view->getView(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(onCustomContextMenu(const QPoint &)));
     connect(this, &ContentManager::pendingRequest, mp_view, &ContentManagerView::showLoader);
     connect(treeView, &QTreeView::doubleClicked, this, &ContentManager::openBookWithIndex);

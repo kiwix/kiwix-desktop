@@ -32,6 +32,7 @@ public slots:
 
 signals:
     void sizeHintChanged(const QModelIndex& index);
+    void retryRequested();
 
 protected:
     void initializeGL() override;

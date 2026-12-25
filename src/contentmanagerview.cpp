@@ -37,6 +37,9 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     loader = new KiwixLoader(mp_ui->loading);
     mp_ui->stackedWidget->setCurrentWidget(mp_ui->contents);
 
+    mp_ui->retryButton->setText(gt("retry"));
+    connect(mp_ui->retryButton, &QPushButton::clicked, this, &ContentManagerView::retryRequested);
+
     connect(mp_ui->m_view, &QTreeView::clicked, this, &ContentManagerView::onClicked);
     connect(mp_ui->m_view, &QTreeView::expanded, this, &ContentManagerView::onExpanded);
     connect(this, &ContentManagerView::sizeHintChanged, managerDelegate, &QStyledItemDelegate::sizeHintChanged);
