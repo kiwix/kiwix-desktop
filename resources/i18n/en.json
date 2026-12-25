@@ -199,5 +199,7 @@
     "theme": "Theme",
     "theme-system": "System",
     "theme-light": "Light",
-    "theme-dark": "Dark"
+    "theme-dark": "Dark",
+    "overwrite-file": "Overwrite file",
+    "overwrite-file-text": "The file <b>{{FILE}}</b> already exists. Do you want to overwrite it?"
 }
