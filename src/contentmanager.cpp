@@ -866,15 +866,43 @@ void ContentManager::updateLibrary() {
     }
 }
 
+namespace
+{
+
+// Technical description of the problem, intended for the log
+QString describeInvalidCatalog(const QString& content, const QString& url)
+{
+    return QString("%1 replied with an invalid catalog (%2 characters): %3")
+               .arg(url, QString::number(content.size()), content.left(200));
+}
+
+} // unnamed namespace
+
 void ContentManager::updateRemoteLibrary(const QString& content) {
     (void) QtConcurrent::run([=]() {
-        QMutexLocker locker(&remoteLibraryLocker);
-        mp_remoteLibrary = kiwix::Library::create();
-        kiwix::Manager manager(mp_remoteLibrary);
-        manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
-        emit(this->booksChanged());
-        emit(this->pendingRequest(false));
+        const auto library = kiwix::Library::create();
+        kiwix::Manager manager(library);
+        const bool isValid = manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
+
+        // This is a worker thread, so let the main thread handle the result
+        QMetaObject::invokeMethod(this, [=]() {
+            if ( isValid ) {
+                setRemoteLibrary(library);
+            } else {
+                handleRemoteLibraryError(describeInvalidCatalog(content, getRemoteLibraryUrl()));
+            }
+        }, Qt::QueuedConnection);
     });
+}
+
+void ContentManager::setRemoteLibrary(kiwix::LibraryPtr library)
+{
+    {
+        QMutexLocker locker(&remoteLibraryLocker);
+        mp_remoteLibrary = library;
+    }
+    emit(booksChanged());
+    emit(pendingRequest(false));
 }
 
 void ContentManager::handleRemoteLibraryError(const QString& errorDetails)
