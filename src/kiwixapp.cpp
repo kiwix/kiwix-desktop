@@ -32,6 +32,17 @@
 
 const QString DEFAULT_SAVE_DIR = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
 
+namespace
+{
+
+const char ACTIVATION_TOKEN_ENV_VAR[] = "XDG_ACTIVATION_TOKEN";
+
+// Other messages are file paths. A path can't contain a null character, so
+// starting with it guarantees that a path is never mistaken for a token.
+const QString ACTIVATION_TOKEN_MESSAGE_PREFIX = QStringLiteral("\0xdg-activation-token:");
+
+} // unnamed namespace
+
 ////////////////////////////////////////////////////////////////////////////////
 // KiwixApp
 ////////////////////////////////////////////////////////////////////////////////
@@ -118,12 +129,41 @@ void KiwixApp::init()
     }
 #endif
     connect(this, &QtSingleApplication::messageReceived, this, [=](const QString &message) {
-        if (!message.isEmpty()) {
+        if (message.startsWith(ACTIVATION_TOKEN_MESSAGE_PREFIX)) {
+            useActivationToken(message.mid(ACTIVATION_TOKEN_MESSAGE_PREFIX.size()));
+        } else if (!message.isEmpty()) {
             this->openZimFile(message);
         }
     });
 
     restoreWindowState();
+}
+
+/* Desktops usually don't let a background application bring its window to the
+   foreground by itself. The application just started by the user (i.e. this one)
+   may do so, therefore pass that permission on to the running instance, whose
+   window is activated whenever it receives a message.
+*/
+void KiwixApp::openInRunningInstance(const QStringList& zimFiles)
+{
+    if (zimFiles.isEmpty())
+        return;
+
+    const QString token = qEnvironmentVariable(ACTIVATION_TOKEN_ENV_VAR);
+    if (!token.isEmpty())
+        sendMessage(ACTIVATION_TOKEN_MESSAGE_PREFIX + token);
+
+    for (const auto& zimFile : zimFiles)
+        sendMessage(zimFile);
+}
+
+void KiwixApp::useActivationToken(const QString& token)
+{
+    /* On Wayland, Qt takes the token from the environment (and removes it from
+       there) when a window is activated. This happens right after the message
+       with the token has been handled. */
+    if (platformName().startsWith("wayland"))
+        qputenv(ACTIVATION_TOKEN_ENV_VAR, token.toUtf8());
 }
 
 void KiwixApp::setupDirectoryMonitoring()

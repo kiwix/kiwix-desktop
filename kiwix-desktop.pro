@@ -260,6 +260,7 @@ QMAKE_CFLAGS += $$PKGCONFIG_CFLAGS
 win32 {
   LIBS += $$system(python scripts/pkg-config-wrapper.py --libs $$PKGCONFIG_OPTION $$DEPS_DEFINITION)
   LIBS += -llibtorrent-rasterbar -llibtry_signal -L"C:\Program Files\OpenSSL\lib\VC\x64\MD" -llibcrypto -llibssl
+  LIBS += -luser32 # AllowSetForegroundWindow()
 }
 
 RESOURCES += \
