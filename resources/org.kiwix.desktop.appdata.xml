@@ -22,7 +22,7 @@
     </p>
   </description>
   <releases>
-    <release version="2.6.0" date="2026-12-25">
+    <release version="2.6.0" date="2026-12-26">
       <url type="details">https://github.com/kiwix/kiwix-desktop/releases/tag/2.6.0</url>
       <description>
         <p>Most important improvements:</p>
