@@ -929,7 +929,10 @@ QStringList ContentManager::getBookIds()
     } else {
         filter.remote(true);
         QMutexLocker locker(&remoteLibraryLocker);
-        auto bookIds = mp_remoteLibrary->filter(filter);
+        // Same order as in the /catalog/v3 feed (kiwix::Library doesn't
+        // preserve the order of the books in the feed)
+        const auto order = kiwix::FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY;
+        auto bookIds = mp_remoteLibrary->filter(filter, order);
         mp_remoteLibrary->sort(bookIds, m_sortBy, m_sortOrderAsc);
         QStringList list;
         for(auto& bookId:bookIds) {
