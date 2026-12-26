@@ -83,16 +83,37 @@ public: // types
 
 public: // data
 
+    // Invalid if the download hasn't been started yet or couldn't be restored
+    // at startup
     lt::torrent_handle torrentHandle;
+
+    // Whether the download has really started in this session. Unlike the
+    // validity of torrentHandle, this doesn't change on cancellation.
+    bool hasStarted = false;
+
     double progress = 0;
     QString completedLength;
 
 public: // functions
     explicit DownloadState(Status s = NEWBORN) : status(s) {}
+
+    // A download started in an earlier session of the application
+    static std::shared_ptr<DownloadState> createRestored();
+    bool isRestored() const { return restored; }
+
     void update(const DownloadInfo& info);
     QString getDownloadSpeed() const;
     Status getStatus() const { return status; }
     void changeState(Action action);
+    void resumptionFailed();
+
+    // Whether the START action is expected
+    bool isWaitingToBeStarted() const
+    {
+        return status == NEWBORN
+            || (status == RESUME_REQUESTED && !torrentHandle.is_valid());
+    }
+
     bool stateChangeHasBeenRequested() const
     {
        return status == PAUSE_REQUESTED
@@ -106,6 +127,7 @@ public: // functions
 
 private: // data
     Status status;
+    bool restored = false;
     QString downloadSpeed;
     std::chrono::steady_clock::time_point lastUpdated;
 };
@@ -162,6 +184,12 @@ public: // functions
 
     void addRequest(Action action, QString bookId);
 
+    // A new download that cannot be started is cancelled, whereas a restored
+    // one returns to the paused state, so that the data that has already been
+    // downloaded is preserved and the user can try again.
+    // Must be called in the main thread.
+    void handleStartFailure(QString bookId);
+
     // Throws a KiwixAppError in case of any foreseeable problem preventing a
     // successful download
     void checkThatBookCanBeDownloaded(const kiwix::Book& book, const QString& downloadDirPath);
@@ -179,7 +207,10 @@ signals:
     void error(QString errSummary, QString errDetails);
     void downloadUpdated(QString bookId, const DownloadInfo& );
     void downloadCancelled(QString bookId);
-    void downloadDisappeared(QString bookId);
+    void downloadStateChanged(QString bookId);
+    // The torrent file must be obtained (again), whereupon
+    // a START request must be added
+    void torrentFileNeeded(QString bookId);
 
 protected:
     void startDownload(const kiwix::Book& book);

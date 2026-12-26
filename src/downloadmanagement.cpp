@@ -89,11 +89,24 @@ QString DownloadState::getDownloadSpeed() const
     return timeSinceLastUpdate() > 2.0 ? "---" : downloadSpeed;
 }
 
+std::shared_ptr<DownloadState> DownloadState::createRestored()
+{
+    const auto d = std::make_shared<DownloadState>(PAUSED);
+    d->restored = true;
+    return d;
+}
+
+void DownloadState::resumptionFailed()
+{
+    status = PAUSED;
+    lastUpdated = std::chrono::steady_clock::now();
+}
+
 void DownloadState::changeState(Action action)
 {
     const auto oldStatus = status;
     if ( action == START ) {
-        assert(status == NEWBORN);
+        assert(status == NEWBORN || status == RESUME_REQUESTED);
         status = UNKNOWN;
     } else if ( action == PAUSE ) {
         if ( status == DOWNLOADING ) {
@@ -104,7 +117,10 @@ void DownloadState::changeState(Action action)
             status = RESUME_REQUESTED;
         }
     } else if ( action == CANCEL ) {
-        if ( status == DOWNLOADING || status == PAUSED || status == UNKNOWN ) {
+        // This must be possible also while the torrent file is being fetched,
+        // since otherwise the download would be started when the file arrives
+        if ( status == DOWNLOADING || status == PAUSED || status == UNKNOWN
+          || status == NEWBORN || status == RESUME_REQUESTED ) {
             status = CANCEL_REQUESTED;
         }
     }
@@ -212,10 +228,11 @@ lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
 
 std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b)
 {
-    const auto d = std::make_shared<DownloadState>(DownloadState::PAUSED);
+    const auto d = DownloadState::createRestored();
 
-    // A download that cannot be restored is left without a torrent handle.
-    // It is then reported as disappeared by the download updater thread.
+    // If the torrent file is missing or damaged the download is left without
+    // a torrent handle. The torrent file is then downloaded again when the
+    // user resumes the download.
     try {
         const auto p = makeLibtorrentParams(b);
         const auto th = m_libtorrentSession.add_torrent(p);
@@ -248,7 +265,8 @@ void DownloadManager::updateDownload(QString bookId)
     try {
         downloadInfo = getDownloadInfo(bookId);
     } catch ( ... ) {
-        emit downloadDisappeared(bookId);
+        // Either the download is not known to libtorrent (because it couldn't
+        // be restored) or it has just been cancelled
         return;
     }
 
@@ -377,6 +395,7 @@ void DownloadManager::startDownload(const kiwix::Book& book)
         const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
+        downloadState->hasStarted = true;
     } catch ( const std::exception& e ) {
         std::cerr << "Failed to start the download of book " << book.getId()
                   << ": " << e.what() << std::endl;
@@ -396,11 +415,21 @@ void DownloadManager::addRequest(Action action, QString bookId)
     }
 }
 
-// The pause, resume and cancel actions are no-ops if the download state has
-// no valid torrent handle. This happens when the completion of the download
-// has been detected (and its state removed) before the action was handled
-// (e.g. triggered through a context menu that stayed open for a long time),
-// or when the download could not be restored at startup.
+void DownloadManager::handleStartFailure(QString bookId)
+{
+    const auto ds = getDownloadState(bookId);
+    if ( ds && ds->isRestored() ) {
+        ds->resumptionFailed();
+        emit downloadStateChanged(bookId);
+    } else {
+        addRequest(DownloadState::CANCEL, bookId);
+    }
+}
+
+// The pause, resume and cancel actions are no-ops if there is no download
+// state. This happens when the completion of the download has been detected
+// (and its state removed) before the action was handled (e.g. triggered
+// through a context menu that stayed open for a long time).
 
 void DownloadManager::pauseDownload(const QString& bookId)
 {
@@ -414,8 +443,12 @@ void DownloadManager::pauseDownload(const QString& bookId)
 void DownloadManager::resumeDownload(const QString& bookId)
 {
     const auto ds = getDownloadState(bookId);
-    if ( ds && ds->torrentHandle.is_valid() ) {
-        ds->torrentHandle.resume();
+    if ( ds ) {
+        if ( ds->torrentHandle.is_valid() ) {
+            ds->torrentHandle.resume();
+        } else {
+            emit torrentFileNeeded(bookId);
+        }
     }
 }
 
