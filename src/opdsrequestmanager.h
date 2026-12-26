@@ -25,6 +25,7 @@ private:
 signals:
     void requestReceived(const QString&);
     void languagesReceived(const QString&);
+    void languagesFetchFailed();
     void categoriesReceived(const QString&);
 
 public slots:

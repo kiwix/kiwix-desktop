@@ -79,7 +79,7 @@ void OpdsRequestManager::getCategoriesFromOpds()
 QString replyContent(QNetworkReply *mp_reply)
 {
     QString content;
-    if (mp_reply->error() != QNetworkReply::OperationCanceledError) {
+    if (mp_reply->error() == QNetworkReply::NoError) {
         content = mp_reply->readAll().data();
     }
     mp_reply->deleteLater();
@@ -89,7 +89,13 @@ QString replyContent(QNetworkReply *mp_reply)
 
 void OpdsRequestManager::receiveLanguages(QNetworkReply *mp_reply)
 {
-    emit(languagesReceived(replyContent(mp_reply)));
+    const bool ok = (mp_reply->error() == QNetworkReply::NoError);
+    const QString content = replyContent(mp_reply);
+    if (ok) {
+        emit(languagesReceived(content));
+    } else {
+        emit(languagesFetchFailed());
+    }
 }
 
 void OpdsRequestManager::receiveCategories(QNetworkReply *mp_reply)
