@@ -117,7 +117,10 @@ void DownloadState::changeState(Action action)
             status = RESUME_REQUESTED;
         }
     } else if ( action == CANCEL ) {
-        if ( status == DOWNLOADING || status == PAUSED || status == UNKNOWN ) {
+        // This must be possible also while the torrent file is being fetched,
+        // since otherwise the download would be started when the file arrives
+        if ( status == DOWNLOADING || status == PAUSED || status == UNKNOWN
+          || status == NEWBORN || status == RESUME_REQUESTED ) {
             status = CANCEL_REQUESTED;
         }
     }
