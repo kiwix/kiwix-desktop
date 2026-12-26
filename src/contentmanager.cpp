@@ -24,12 +24,6 @@
 #include "contentmanagerheader.h"
 #include <QDesktopServices>
 
-#ifndef QT_NO_DEBUG
-#define DBGOUT(X) qDebug().nospace() << "DBG: " << X
-#else
-#define DBGOUT(X)
-#endif
-
 namespace
 {
 
@@ -531,10 +525,11 @@ void ContentManager::downloadDisappeared(QString bookId)
 
     const std::string bookPath = mp_library->getBookFilePath(bookId);
     if (!eraseDownloadFilesFromComputer(bookPath)) {
-        std::cerr << "Keeping library entry for disappeared download '"
-                  << bookId.toStdString()
-                  << "' so cleanup of '" << bookPath
-                  << "' can be retried later." << std::endl;
+        logger->error(
+            "Keeping library entry for disappeared download '%s' so cleanup of '%s' can be retried later",
+            qPrintable(bookId),
+            bookPath.c_str()
+        );
         emit(mp_library->booksChanged());
         return;
     }
@@ -683,7 +678,7 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
     const std::string fileGlob = kiwix::getLastPathElement(bookPath) + "*";
 
     if ( fileGlob == "*" ) {
-        std::cerr << MSG_FOR_PREVENTED_RMSTAR_OPERATION << std::endl;
+        logger->error("%s\n", MSG_FOR_PREVENTED_RMSTAR_OPERATION);
         return;
     }
 
@@ -699,7 +694,7 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
 bool ContentManager::eraseDownloadFilesFromComputer(const std::string& bookPath)
 {
     if (bookPath.empty() || kiwix::getLastPathElement(bookPath).empty()) {
-        std::cerr << MSG_FOR_PREVENTED_RMSTAR_OPERATION << std::endl;
+        logger->error("%s", MSG_FOR_PREVENTED_RMSTAR_OPERATION);
         return false;
     }
 
@@ -720,16 +715,20 @@ bool ContentManager::eraseDownloadFilesFromComputer(const std::string& bookPath)
             continue;
         }
         if (info.isDir() && !info.isSymLink()) {
-            std::cerr << "Refusing to remove directory while cleaning up download: '"
-                      << filePath.toStdString() << "'" << std::endl;
+            logger->error(
+                "Refusing to remove directory while cleaning up download: '%s'",
+                qPrintable(filePath)
+            );
             allRemoved = false;
             continue;
         }
         QFile file(filePath);
         if (!file.remove() && (QFileInfo::exists(filePath) || QFileInfo(filePath).isSymLink())) {
-            std::cerr << "Failed to remove incomplete download file '"
-                      << filePath.toStdString() << "': "
-                      << file.errorString().toStdString() << std::endl;
+            logger->error(
+                "Failed to remove incomplete download file '%s': %s",
+                qPrintable(filePath),
+                qPrintable(file.errorString())
+            );
             allRemoved = false;
         }
     }
@@ -1007,14 +1006,13 @@ void ContentManager::handleDisappearedZimFiles(const QString& dirPath, const QSt
     for (const auto& file : fileNames) {
         const auto bookPath = QDir::toNativeSeparators(dirPath + "/" + file);
         try {
-            DBGOUT("directory monitoring: file disappeared: " << bookPath);
+            logger->debug("Directory monitoring: file disappeared: %s", qPrintable(bookPath));
             const auto book = kiwixLib->getBookByPath(bookPath.toStdString());
             if ( handleDisappearedBook(QString::fromStdString(book.getId())) ) {
                 zimsInDir.remove(file);
             }
         } catch (const std::exception& err) {
-            DBGOUT("directory monitoring: "
-                   "error while dropping the disappeared book: " << err.what());
+            logger->debug("Directory monitoring: error while dropping the disappeared book: %s", err.what());
             // the book was removed by the user via the UI
             zimsInDir.remove(file);
         }
@@ -1034,8 +1032,6 @@ size_t ContentManager::handleNewZimFiles(const QString& dirPath, const QStringSe
 namespace
 {
 
-#ifndef QT_NO_DEBUG
-
 // indexed by MonitoredZimFileInfo::ZimFileStatus enum
 const char* monitoredDirZimFileHandlingMsgs[] = {
     "",
@@ -1047,15 +1043,14 @@ const char* monitoredDirZimFileHandlingMsgs[] = {
     "a deferred request to check the bad zim file is pending"
 };
 
-#endif
 
 } // unnamed namespace
 
 bool ContentManager::handleZimFileInMonitoredDirLogged(QString dir, QString fileName)
 {
-    DBGOUT("ContentManager::handleZimFileInMonitoredDir(" << dir << ", " << fileName << ")");
+    logger->debug("ContentManager::handleZimFileInMonitoredDir(%s, %s)", qPrintable(dir), qPrintable(fileName));
     const int status = handleZimFileInMonitoredDir(dir, fileName);
-    DBGOUT("\t" << monitoredDirZimFileHandlingMsgs[status]);
+    logger->debug("\t %s", monitoredDirZimFileHandlingMsgs[status]);
     return status == MonitoredZimFileInfo::ADDED_TO_THE_LIBRARY;
 }
 
@@ -1180,13 +1175,14 @@ void ContentManager::updateLibraryFromDir(QString dirPath)
 
 void ContentManager::handleZimFileInMonitoredDirDeferred(QString dir, QString fileName)
 {
-    DBGOUT("ContentManager::handleZimFileInMonitoredDirDeferred(" << dir << ", " << fileName << ")");
+    logger->debug("ContentManager::handleZimFileInMonitoredDirDeferred(%s, %s)", qPrintable(dir), qPrintable(fileName));
     auto& zimsInDir = m_knownZimsInDir[dir];
     if ( zimsInDir.value(fileName).status != MonitoredZimFileInfo::PROCESS_LATER ) {
         // this deferred check is no longer relevant
         return;
     }
     zimsInDir[fileName].status = MonitoredZimFileInfo::PROCESS_NOW;
+
     if ( handleZimFileInMonitoredDirLogged(dir, fileName) ) {
         mp_library->save();
         emit(booksChanged());

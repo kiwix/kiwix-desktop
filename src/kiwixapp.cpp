@@ -25,6 +25,7 @@
 #include <QDebug>
 #include <thread>
 #include <QMessageBox>
+#include <stdlib.h>
 #if defined(Q_OS_WIN)
 #include <QWindow>
 #include <qpa/qplatformwindow_p.h>
@@ -56,6 +57,8 @@ KiwixApp::KiwixApp(int& argc, char *argv[])
 
 void KiwixApp::init()
 {
+    logger->info("Initialising kiwix");
+
     mp_profile = std::make_unique<KProfile>();
     m_libraryDirectory = getDataDirectory();
     m_library.load(m_libraryDirectory);
@@ -145,6 +148,7 @@ KiwixApp::~KiwixApp()
     if (mp_mainWindow) {
         delete mp_mainWindow;
     }
+    delete logger;
 }
 
 void KiwixApp::newTab()
@@ -622,7 +626,7 @@ QString getFileContent(QString filePath)
 {
     QFile file(filePath);
     if (!(file.open(QFile::ReadOnly))) {
-      qWarning("Error opening %s", qPrintable(filePath));
+      logger->warn("Error opening %s", qPrintable(filePath));
       return QString();
     }
     QString content= QString(file.readAll());
@@ -661,7 +665,7 @@ QJsonObject loadThemeValues(const QString &path)
     QJsonParseError error;
     const auto doc = QJsonDocument::fromJson(getFileContent(path).toUtf8(), &error);
     if (!doc.isObject())
-        qWarning() << "Invalid theme file" << path << error.errorString();
+        logger->warn("Invalid theme file %s %s", qPrintable(path), qPrintable(error.errorString()));
     QJsonObject values = doc.object();
     const QJsonObject sizes = cssConstantValues();
     for (auto it = sizes.begin(); it != sizes.end(); ++it)
@@ -752,7 +756,7 @@ QColor themeColor(const QString &name)
     static QSet<QString> reported; // GUI thread only
     if (!reported.contains(name)) {
         reported.insert(name);
-        qWarning() << "No colour" << name << "in the theme";
+        logger->warn("No colour %s in the theme", qPrintable(name));
     }
     return QColor();
 }

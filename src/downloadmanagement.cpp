@@ -233,8 +233,11 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
             th.pause();
             d->torrentHandle = th;
         } catch ( const std::exception& e ) {
-            std::cerr << "Failed to restore the download of book "
-                      << b.getId() << ": " << e.what() << std::endl;
+            logger->error(
+                "Failed to restore the download of book %s: %s", 
+                b.getId().c_str(), 
+                e.what()
+            );
         }
     }
 
@@ -389,14 +392,17 @@ std::string DownloadManager::startDownload(const kiwix::Book& book)
         const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
+
         const auto torrentHash = toHexString(params.ti->info_hashes().get_best());
         return LTPREFIX + torrentHash;
+        
     } catch ( const std::exception& e ) {
-        std::cerr << "Failed to start the download of book " << book.getId()
-                  << ": " << e.what() << std::endl;
+        logger->error("Failed to start the download of book %s: %s", book.getId().c_str(), e.what());
+
         throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
+        throwDownloadUnavailableError();
     }
-    return ""; // unreachable
+    return "";  //  Unreachable
 }
 
 void DownloadManager::addRequest(Action action, QString bookId)

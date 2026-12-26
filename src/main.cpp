@@ -103,6 +103,11 @@ int main(int argc, char *argv[])
     parser.addHelpOption();
     parser.addPositionalArgument("zimfile", "The zim file");
 
+    QCommandLineOption logLevelOption("log-level", "Enable logging up-to the given level <level>", "level");
+    QCommandLineOption logFileOption("logfile", "Write logs to a file located at <path> as well as stdout", "path");
+    parser.addOption(logLevelOption);
+    parser.addOption(logFileOption);
+
     // Set version string
     std::ostringstream versions;
     a.printVersions(versions);
@@ -110,6 +115,19 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
 
     parser.process(a);
+
+    //  Configure application logger
+    Log::Level log_level = Log::Level::ERROR;
+    std::string logfile = "";
+
+    if(parser.isSet(logLevelOption))
+        log_level = static_cast<Log::Level>(parser.value(logLevelOption).toInt());
+
+    if(parser.isSet(logFileOption))
+        logfile = parser.value(logFileOption).toStdString();
+    
+    logger = new Log(log_level, logfile);
+
     auto positionalArguments = parser.positionalArguments();
     if (a.isRunning()) {
         for (QString zimfile : positionalArguments) {
