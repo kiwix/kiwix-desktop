@@ -89,7 +89,7 @@ private slots:
         QCOMPARE(query.queryItemValue("lang"), QString("eng,fra"));
         QCOMPARE(query.queryItemValue("count"), QString("-1"));
         QCOMPARE(query.queryItemValue("category"), QString("education,geography"));
-        QCOMPARE(query.queryItemValue("q"), search);
+        QCOMPARE(query.queryItemValue("q", QUrl::FullyDecoded), search);
         QCOMPARE(query.queryItemValue("tag"), tags.join(';'));
 
         const auto url = OpdsRequestManager::buildCatalogUrl(
@@ -101,6 +101,34 @@ private slots:
                          "&tag=_pictures:yes;_videos:no"));
         QVERIFY2(encodedUrl.contains("q=C%2B%2B%20%26%20culture"),
                  qPrintable(encodedUrl));
+    }
+
+    void searchQuerySurvivesFinalUrlDecoding_data()
+    {
+        QTest::addColumn<QString>("search");
+        QTest::newRow("percent-escape") << QString("%41");
+        QTest::newRow("literal-percent") << QString("100% complete");
+        QTest::newRow("spaces") << QString("wikipedia search");
+        QTest::newRow("unicode") << QString::fromUtf8("café");
+        QTest::newRow("plus-and-ampersand") << QString("C++ & culture");
+    }
+
+    void searchQuerySurvivesFinalUrlDecoding()
+    {
+        QFETCH(QString, search);
+
+        const auto query = OpdsRequestManager::buildEntriesQuery(
+            QString(), QString(), search, QStringList());
+        QCOMPARE(query.queryItemValue("q", QUrl::FullyDecoded), search);
+
+        const auto url = OpdsRequestManager::buildCatalogUrl(
+            "catalog.example.test", 443, "/catalog/v3/entries", query);
+        const QUrlQuery finalQuery(url);
+        QCOMPARE(finalQuery.queryItemValue("q", QUrl::FullyDecoded), search);
+
+        const auto encodedSearch = QString::fromLatin1(QUrl::toPercentEncoding(search));
+        QVERIFY2(url.query(QUrl::FullyEncoded).contains("q=" + encodedSearch),
+                 qPrintable(url.toString(QUrl::FullyEncoded)));
     }
 
     void entriesQueryClearsOptionalFilters()

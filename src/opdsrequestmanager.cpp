@@ -41,7 +41,7 @@ QUrlQuery OpdsRequestManager::buildEntriesQuery(
     }
 
     if (!search.isEmpty()) {
-        query.addQueryItem("q", search);
+        query.addQueryItem("q", QString::fromLatin1(QUrl::toPercentEncoding(search)));
     }
 
     if (!contentTypeFilters.isEmpty()) {
