@@ -20,7 +20,6 @@ public:
     void getCategoriesFromOpds();
 
 private:
-    QNetworkAccessManager m_networkManager;
     QNetworkReply* opdsResponseFromPath(const QString &path, const QUrlQuery &query = QUrlQuery());
 
 signals:

@@ -88,6 +88,7 @@ private:
 };
 
 QString getDataDirectory();
+QString getCacheDirectory(const QString& subDir = QString());
 bool isPortableMode();
 
 #endif // SETTINGSMANAGER_H

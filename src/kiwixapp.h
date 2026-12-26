@@ -3,6 +3,7 @@
 
 #include "library.h"
 #include "contentmanager.h"
+#include "httpclient.h"
 #include "tabbar.h"
 #include "mainwindow.h"
 #include <kiwix/server.h>
@@ -98,6 +99,7 @@ public:
     QString getLibraryDirectory() { return m_libraryDirectory; };
     kiwix::Server* getLocalServer();
     SettingsManager* getSettingsManager() { return &m_settingsManager; };
+    HttpClient* getHttpClient() { return &m_httpClient; }
     QString getText(const QString &key) { return m_translation.getText(key); };
     void setMonitorDir(const QString &dir);
     bool isCurrentArticleBookmarked();
@@ -142,6 +144,7 @@ protected:
 private:
     QTranslator m_qtTranslator, m_appTranslator;
     SettingsManager m_settingsManager;
+    HttpClient m_httpClient;
     std::unique_ptr<KProfile> mp_profile;
     QString m_libraryDirectory;
     Library m_library;

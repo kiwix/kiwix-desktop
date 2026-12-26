@@ -3,7 +3,6 @@
 
 #include <QObject>
 #include <QQueue>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
 
 // A class for small/quick downloads
@@ -32,7 +31,6 @@ signals:
 
 private:
     QQueue<DownloadInfo> m_downloadQueue;
-    QNetworkAccessManager manager;
     bool m_isDownloading = false;
 
 private slots:
