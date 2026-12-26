@@ -412,7 +412,7 @@ ContentManager::BookInfo ContentManager::getBookInfos(QString id, const QStringL
     const kiwix::Book* b = nullptr;
     try {
         b = &mp_library->getBookById(id);
-        if ( ! mp_library->getBookDownloadId(id).empty() ) {
+        if ( mp_library->isBookBeingDownloaded(id) ) {
             // The book is still being downloaded and has been entered into the
             // local library for technical reasons only. Get the book info from
             // the remote library.
@@ -446,7 +446,7 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
 
     try {
         const kiwix::Book& b = mp_library->getBookById(bookId);
-        return mp_library->getBookDownloadId(bookId).empty()
+        return !mp_library->isBookBeingDownloaded(bookId)
              ? getStateOfLocalBook(b)
              : BookState::ERROR_MISSING_ZIM_FILE;
     } catch (...) {}
@@ -525,7 +525,7 @@ void ContentManager::downloadDisappeared(QString bookId)
         return;
     }
 
-    if (mp_library->getBookDownloadId(bookId).empty()) {
+    if (!mp_library->isBookBeingDownloaded(bookId)) {
         return;
     }
 
@@ -553,7 +553,6 @@ void ContentManager::downloadCompleted(QString bookId, QString path)
     // removing book url so that download link in kiwix-serve is not displayed.
     bCopy.setUrl(kiwix::Book::AcquisitionLinkKind::DIRECT, "");
     mp_library->getKiwixLibrary()->addOrUpdateBook(bCopy);
-    mp_library->setBookDownloadId(bookId, "");
     mp_library->save();
     mp_library->bookmarksChanged();
     if (!m_local) {
@@ -637,17 +636,14 @@ void ContentManager::torrentFileDownloadFailed(QString id, QString url)
 void ContentManager::startDownload(QString id)
 {
     const kiwix::Book book = mp_library->getBookById(id);
-    std::string downloadId;
     try {
-        downloadId = DownloadManager::startDownload(book);
+        DownloadManager::startDownload(book);
     } catch ( const KiwixAppError& err ) {
         DownloadManager::addRequest(DownloadState::CANCEL, id);
         emit error(err.summary(), err.details());
         return;
     }
 
-    mp_library->setBookDownloadId(id, downloadId);
-    mp_library->save();
     emit(oneBookChanged(id));
 }
 

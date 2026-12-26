@@ -43,19 +43,15 @@ public:
     void addBookToLibrary(kiwix::Book& book);
     void addBookBeingDownloaded(const kiwix::Book& book, QString downloadDir);
     bool isBeingDownloadedByUs(QString path) const;
+    bool isBookBeingDownloaded(const QString& bookId) const;
     void updateBookBeingDownloaded(const QString& bookId, const QString& bookPath);
     std::string getBookFilePath(const QString& bookId) const;
-    // Id of the download of the book (empty if the book isn't being downloaded)
-    std::string getBookDownloadId(const QString& bookId) const;
-    // An empty downloadId means that the book isn't being downloaded anymore
-    void setBookDownloadId(const QString& bookId, const std::string& downloadId);
     void removeBookFromLibraryById(const QString& id);
     void addBookmark(kiwix::Bookmark& bookmark);
     void removeBookmark(const QString& zimId, const QString& url);
     bool readBookMarksFile(const std::string& filename);
     void save();
     kiwix::LibraryPtr getKiwixLibrary() { return mp_library; }
-public slots:
     const kiwix::Book& getBookById(QString id) const;
 
 signals:
@@ -65,13 +61,6 @@ signals:
 private:
     kiwix::LibraryPtr mp_library;
     QString m_libraryDirectory;
-    // BookId -> download id. kiwix::Book doesn't hold the download id,
-    // so it is kept here and saved to a file of its own.
-    QMap<QString, std::string> m_downloadIds;
-    mutable QMutex m_downloadIdsMutex;
-
-    void readDownloadIds();
-    void writeDownloadIds() const;
 friend class LibraryManipulator;
 };
 

@@ -17,20 +17,6 @@
 namespace
 {
 
-const std::string LTPREFIX = "libtorrent:";
-
-std::string toHexString(lt::sha1_hash const& s)
-{
-	std::stringstream ret;
-	ret << s;
-	return ret.str();
-}
-
-bool isLibtorrentDownloadId(const std::string& downloadId)
-{
-    return downloadId.substr(0, LTPREFIX.size()) == LTPREFIX;
-}
-
 std::string getDirPath(const std::string& path)
 {
     QFileInfo f(QString::fromStdString(path));
@@ -224,23 +210,21 @@ lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
 
 } // unnamed namespace
 
-std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b, const std::string& downloadId)
+std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b)
 {
     const auto d = std::make_shared<DownloadState>(DownloadState::PAUSED);
 
     // A download that cannot be restored is left without a torrent handle.
     // It is then reported as disappeared by the download updater thread.
-    if ( isLibtorrentDownloadId(downloadId) ) {
-        try {
-            const auto p = makeLibtorrentParams(b);
-            const auto th = m_libtorrentSession.add_torrent(p);
-            th.force_recheck();
-            th.pause();
-            d->torrentHandle = th;
-        } catch ( const std::exception& e ) {
-            std::cerr << "Failed to restore the download of book "
-                      << b.getId() << ": " << e.what() << std::endl;
-        }
+    try {
+        const auto p = makeLibtorrentParams(b);
+        const auto th = m_libtorrentSession.add_torrent(p);
+        th.force_recheck();
+        th.pause();
+        d->torrentHandle = th;
+    } catch ( const std::exception& e ) {
+        std::cerr << "Failed to restore the download of book "
+                  << b.getId() << ": " << e.what() << std::endl;
     }
 
     return d;
@@ -249,10 +233,9 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
 void DownloadManager::restoreDownloads()
 {
     for ( const auto& bookId : mp_library->getBookIds() ) {
-        const auto downloadId = mp_library->getBookDownloadId(bookId);
-        if ( ! downloadId.empty() ) {
+        if ( mp_library->isBookBeingDownloaded(bookId) ) {
             const kiwix::Book& book = mp_library->getBookById(bookId);
-            const auto newDownload = restoreDownload(book, downloadId);
+            const auto newDownload = restoreDownload(book);
             m_downloads.set(bookId, newDownload);
         }
     }
@@ -387,21 +370,18 @@ void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, cons
     checkThatBookCanBeSaved(book, downloadDirPath);
 }
 
-std::string DownloadManager::startDownload(const kiwix::Book& book)
+void DownloadManager::startDownload(const kiwix::Book& book)
 {
     const QString bookId = QString::fromStdString(book.getId());
     try {
         const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
-        const auto torrentHash = toHexString(params.ti->info_hashes().get_best());
-        return LTPREFIX + torrentHash;
     } catch ( const std::exception& e ) {
         std::cerr << "Failed to start the download of book " << book.getId()
                   << ": " << e.what() << std::endl;
         throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
     }
-    return ""; // unreachable
 }
 
 void DownloadManager::addRequest(Action action, QString bookId)
