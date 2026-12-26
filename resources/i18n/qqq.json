@@ -205,5 +205,7 @@
 	"theme-light": "Option for using the light theme.",
 	"theme-dark": "Option for using the dark theme.",
 	"overwrite-file": "Title of the message box asking whether to overwrite an existing file.",
-	"overwrite-file-text": "Text of the message box asking whether to overwrite an existing file. <code><nowiki>{{FILE}}</nowiki></code> is replaced with the name of the file."
+	"overwrite-file-text": "Text of the message box asking whether to overwrite an existing file. <code><nowiki>{{FILE}}</nowiki></code> is replaced with the name of the file.",
+	"catalog-error-text": "Shown instead of the list of online files if the online catalog can't be loaded.",
+	"retry": "Label of the button that tries to load the online catalog again.\n{{Identical|Retry}}"
 }

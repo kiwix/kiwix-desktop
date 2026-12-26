@@ -99,7 +99,7 @@ public slots:
     void setSortBy(const QString& sortBy, const bool sortOrderAsc);
     // eraseBook() asks for confirmation (reallyEraseBook() doesn't)
     void eraseBook(const QString& id);
-    void updateRemoteLibrary(const QString& content);
+    void updateRemoteLibrary(int updateId, const QString& content);
     void updateLanguages(const QString& content);
     void updateCategories(const QString& content);
     void pauseBook(const QString& id, QModelIndex index);
@@ -160,6 +160,8 @@ private: // functions
     void updateModel();
     void setCategories();
     void setLanguages();
+    void handleRemoteLibraryError(int updateId, const QString& errorDetails);
+    void setRemoteLibrary(int updateId, kiwix::LibraryPtr library);
     QStringSet getLibraryZims(QString dirPath) const;
     void resetKnownZims(QStringSet dirList);
     void asyncUpdateLibraryFromDir(QString dir);
@@ -191,6 +193,7 @@ private: // data
     Library* mp_library;
     kiwix::LibraryPtr mp_remoteLibrary;
     OpdsRequestManager m_remoteLibraryManager;
+    int m_remoteLibraryUpdateId = 0; // id of the latest remote library update
     ContentManagerView* mp_view;
     bool m_local = true;
     QString m_currentLanguage;
@@ -203,7 +206,6 @@ private: // data
     QStringList m_categories;
 
     ContentManagerModel *managerModel;
-    QMutex remoteLibraryLocker;
 
     QFileSystemWatcher m_watcher;
 

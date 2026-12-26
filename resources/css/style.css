@@ -600,8 +600,29 @@ ContentManagerView,
 ContentManagerSide,
 #stackedWidget,
 #contents,
-#loading {
+#loading,
+#error {
     background-color: {{PAGE_BACKGROUND}};
+}
+
+#errorText,
+#retryButton {
+    font-family: 'Selawik';
+    font-size: 16px;
+    background-color: transparent;
+}
+
+#retryButton {
+    padding: 6px 24px;
+    border: 1px solid {{ACCENT}};
+    border-radius: 2px;
+    color: {{ACCENT}};
+}
+
+#retryButton:hover,
+#retryButton:focus {
+    background-color: {{ACCENT}};
+    color: {{TEXT_ON_ACCENT}};
 }
 
 /* The settings page is drawn like its tab. */

@@ -201,5 +201,7 @@
     "theme-light": "Light",
     "theme-dark": "Dark",
     "overwrite-file": "Overwrite file",
-    "overwrite-file-text": "The file <b>{{FILE}}</b> already exists. Do you want to overwrite it?"
+    "overwrite-file-text": "The file <b>{{FILE}}</b> already exists. Do you want to overwrite it?",
+    "catalog-error-text": "Online catalog cannot be reached.",
+    "retry": "Retry"
 }
