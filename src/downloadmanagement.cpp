@@ -37,19 +37,6 @@ std::string getDirPath(const std::string& path)
     return f.absoluteDir().path().toStdString();
 }
 
-QString convertToUnits(double bytes)
-{
-    QStringList units = {"bytes", "KB", "MB", "GB", "TB", "PB", "EB"};
-    int unitIndex = 0;
-    while (bytes >= 1024 && unitIndex < units.size() - 1) {
-        bytes /= 1024;
-        unitIndex++;
-    }
-
-    const auto preciseBytes = QString::number(bytes, 'g', 3);
-    return preciseBytes + " " + units[unitIndex];
-}
-
 DownloadState::Status getDownloadStatus(QString status)
 {
     if ( status == "active" )    return DownloadState::DOWNLOADING;
@@ -60,6 +47,24 @@ DownloadState::Status getDownloadStatus(QString status)
 }
 
 } // unnamed namespace
+
+// Uses binary (base 1024) units with the IEC names (KiB, MiB, ...).
+QString beautifyBytesValue(double bytes)
+{
+    const QStringList units = {"bytes", "KiB", "MiB", "GiB",
+                               "TiB", "PiB", "EiB"};
+    int unitIndex = 0;
+    // Values that would be rounded up to 1024 go to the next unit.
+    while (bytes >= 1023.5 && unitIndex < units.size() - 1) {
+        bytes /= 1024;
+        unitIndex++;
+    }
+
+    // One decimal for values displayed as less than 10, none otherwise.
+    // Bytes are always displayed as a whole number.
+    const int decimals = unitIndex > 0 && bytes < 9.95 ? 1 : 0;
+    return QString::number(bytes, 'f', decimals) + " " + units[unitIndex];
+}
 
 bool DownloadState::isLateUpdateInfo(const DownloadInfo& info) const
 {
@@ -77,8 +82,8 @@ void DownloadState::update(const DownloadInfo& info)
     const double percentage = totalBytes > 0.0 ? (completedBytes / totalBytes) : 0.0;
 
     progress = QString::number(100 * percentage, 'g', 3).toDouble();
-    completedLength = convertToUnits(completedBytes);
-    downloadSpeed = convertToUnits(info["downloadSpeed"].toDouble()) + "/s";
+    completedLength = beautifyBytesValue(completedBytes);
+    downloadSpeed = beautifyBytesValue(info["downloadSpeed"].toDouble()) + "/s";
     if ( !isLateUpdateInfo(info) ) {
         status = getDownloadStatus(info["status"].toString());
     }

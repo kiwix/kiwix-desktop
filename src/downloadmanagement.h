@@ -20,6 +20,9 @@
 
 typedef QMap<QString, QVariant> DownloadInfo;
 
+// Returns a human-readable representation of a size in bytes
+QString beautifyBytesValue(double bytes);
+
 template<class T>
 class ThreadSafePriorityQueue
 {
