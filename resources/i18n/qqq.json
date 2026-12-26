@@ -16,6 +16,7 @@
 	"error-launch-server-message": "Error text displayed when Kiwix server failed to launch.",
 	"error-archive": "Error text displayed when the retrieving the archive of a ZIM file failed.",
 	"error-opening-file": "Error text displayed when opening a downloaded file with an external application fails.",
+	"error-saving-file": "Error text displayed when saving a file to the location chosen by the user fails.",
 	"open-zim": "Caption text for file explorer window used to choose a ZIM file.",
 	"local-kiwix-server": "Describes a server hosted locally that contains the local kiwix library.",
 	"random-article": "A randomly chosen article in a ZIM file.",

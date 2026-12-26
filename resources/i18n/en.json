@@ -8,6 +8,7 @@
     "error-launch-server-message":"An error has occured!",
     "error-archive":"Cannot get the archive",
     "error-opening-file": "There was an error opening the file.",
+    "error-saving-file": "There was an error saving the file.",
     "open-zim":"Open ZIM File",
     "local-kiwix-server":"Local Kiwix Server",
     "random-article":"Random Article",
