@@ -15,6 +15,8 @@ class QMenu;
 #define QUITIFNULL(VIEW) if (nullptr==(VIEW)) { return; }
 #define CURRENTIFNULL(VIEW) if(nullptr==VIEW) { VIEW = currentZimView();}
 
+QString getZimIdFromUrl(QUrl url);
+
 namespace
 {
 
@@ -308,6 +310,12 @@ void TabBar::closeTabsByZimId(const QString &id)
             closeTab(i);
         }
     }
+
+    // The book is being deleted, so its closed tabs can't be reopened
+    m_closedTabs.removeIf([&id](const ClosedTab& tab) {
+        return getZimIdFromUrl(tab.url) == id;
+    });
+    getAction(KiwixApp::ReopenClosedTabAction)->setEnabled(!m_closedTabs.isEmpty());
 }
 
 void TabBar::closeTabIfEmpty(QWebEnginePage *page)
