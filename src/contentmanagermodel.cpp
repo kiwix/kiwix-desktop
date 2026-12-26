@@ -5,7 +5,6 @@
 #include <zim/error.h>
 #include <zim/item.h>
 #include "kiwixapp.h"
-#include <kiwix/tools.h>
 
 ContentManagerModel::ContentManagerModel(ContentManager *contentMgr)
     : QAbstractItemModel(contentMgr)
@@ -193,7 +192,7 @@ std::shared_ptr<RowNode> ContentManagerModel::createNode(BookInfo bookItem) cons
     auto rowNodePtr = std::shared_ptr<RowNode>(new
                                     RowNode({bookIcon, bookItem["title"],
                                    bookItem["date"],
-                                   QString::fromStdString(kiwix::beautifyFileSize(bookItem["size"].toULongLong())),
+                                   beautifyBytesValue(bookItem["size"].toDouble()),
                                    bookItem["tags"]
                                    }, id, weakRoot));
     std::weak_ptr<RowNode> weakRowNodePtr = rowNodePtr;
