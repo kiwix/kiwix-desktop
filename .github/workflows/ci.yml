@@ -25,7 +25,13 @@ jobs:
 
     - name: Install packages
       run: |
-        choco.exe install pkgconfiglite
+        # The package is downloaded from SourceForge, which fails from time to time
+        foreach ($attempt in 1..3) {
+          choco.exe install pkgconfiglite
+          if ($LASTEXITCODE -eq 0) { break }
+          if ($attempt -lt 3) { Start-Sleep -Seconds 15 }
+        }
+        exit $LASTEXITCODE
 
     - name: Install QT
       uses: jurplel/install-qt-action@v4
