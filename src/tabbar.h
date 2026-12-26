@@ -49,6 +49,7 @@ public:
     virtual QSize tabSizeHint(int index) const;
     void openFindInPageBar();
     void closeTabsByZimId(const QString &id);
+    void closeTabIfEmpty(QWebEnginePage *page);
     QStringList getTabUrls() const;
     QStringList getTabZimIds() const;
 
@@ -90,6 +91,7 @@ public slots:
 
 private:
     void setCloseTabButton(int index);
+    void closeTabAndReturnToOpener(const QWebEnginePage *page);
 
 private:
     QStackedWidget*     mp_stackedWidget = nullptr;
