@@ -94,3 +94,16 @@ jobs:
           qmake --version
           qmake PREFIX=$HOME/BUILD_linux-x86_64/INSTALL
           make
+
+      - name: Run OPDS filter tests
+        shell: bash
+        env:
+          PKG_CONFIG_PATH: "/home/runner/BUILD_linux-x86_64/INSTALL/lib/pkgconfig:/home/runner/BUILD_linux-x86_64/INSTALL/lib/x86_64-linux-gnu/pkgconfig"
+          LD_LIBRARY_PATH: "/home/runner/BUILD_linux-x86_64/INSTALL/lib:/home/runner/BUILD_linux-x86_64/INSTALL/lib/x86_64-linux-gnu"
+        run: |
+          mkdir -p "$HOME/build/kiwix-desktop-tests"
+          cd "$HOME/build/kiwix-desktop-tests"
+          PATH=/home/runner/Qt/6.8.3/gcc_64/bin:$PATH
+          qmake "$GITHUB_WORKSPACE/tests/kiwix-desktop-tests.pro"
+          make -j4
+          ./kiwix-desktop-tests

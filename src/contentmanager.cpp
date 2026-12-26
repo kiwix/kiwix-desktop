@@ -1,6 +1,7 @@
 #include "contentmanager.h"
 
 #include "kiwixapp.h"
+#include "contentmanagerfilter.h"
 #include <kiwix/manager.h>
 #include <kiwix/tools.h>
 
@@ -87,7 +88,7 @@ ContentManager::ContentManager(Library* library)
     : DownloadManager(library),
       mp_library(library),
       mp_remoteLibrary(kiwix::Library::create()),
-      m_remoteLibraryManager()
+      m_remoteLibraryManager(KiwixApp::instance()->getHttpClient())
 {
     // mp_view will be passed to the tab who will take ownership,
     // so, we don't need to delete it.
@@ -849,6 +850,12 @@ void ContentManager::setCurrentContentTypeFilter(FilterList contentTypeFiltersPa
     for (auto &ctfPair : contentTypeFiltersPairList) {
         contentTypeFilters.append(ctfPair.second);
     }
+    auto sortedContentTypeFilters = contentTypeFilters;
+    auto sortedCurrentContentTypeFilters = m_contentTypeFilters;
+    sortedContentTypeFilters.sort();
+    sortedCurrentContentTypeFilters.sort();
+    if (sortedCurrentContentTypeFilters == sortedContentTypeFilters)
+        return;
     m_contentTypeFilters = contentTypeFilters;
     getSettingsManager()->setContentType(contentTypeFiltersPairList);
     emit(filterParamsChanged());
@@ -862,18 +869,42 @@ void ContentManager::updateLibrary() {
     }
     try {
         emit(pendingRequest(true));
-        m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter);
+        quint64 requestId;
+        {
+            QMutexLocker locker(&remoteLibraryLocker);
+            requestId = ++m_latestRemoteRequestId;
+        }
+        m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter,
+                                        m_searchQuery, m_contentTypeFilters,
+                                        requestId);
     } catch (std::runtime_error&) {}
 }
 
-void ContentManager::updateRemoteLibrary(const QString& content) {
-    (void) QtConcurrent::run([=]() {
+void ContentManager::updateRemoteLibrary(const QString& content, quint64 requestId) {
+    {
         QMutexLocker locker(&remoteLibraryLocker);
-        mp_remoteLibrary = kiwix::Library::create();
-        kiwix::Manager manager(mp_remoteLibrary);
+        if (requestId != m_latestRemoteRequestId) {
+            return;
+        }
+    }
+
+    (void) QtConcurrent::run([=]() {
+        auto remoteLibrary = kiwix::Library::create();
+        kiwix::Manager manager(remoteLibrary);
         manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
-        emit(this->booksChanged());
-        emit(this->pendingRequest(false));
+
+        QTimer::singleShot(0, this, [=]() {
+            {
+                QMutexLocker locker(&remoteLibraryLocker);
+                if (requestId != m_latestRemoteRequestId) {
+                    return;
+                }
+                mp_remoteLibrary = remoteLibrary;
+            }
+
+            emit(this->booksChanged());
+            emit(this->pendingRequest(false));
+        });
     });
 }
 
@@ -901,32 +932,25 @@ void ContentManager::updateCategories(const QString& content) {;
 
 void ContentManager::setSearch(const QString &search)
 {
+    if (m_searchQuery == search)
+        return;
     m_searchQuery = search;
-    emit(booksChanged());
+    if (m_local) {
+        emit(booksChanged());
+    } else {
+        updateLibrary();
+    }
 }
 
 QStringList ContentManager::getBookIds()
 {
-    kiwix::Filter filter;
-    std::vector<std::string> acceptTags, rejectTags;
-
-    for (auto &contentTypeFilter : m_contentTypeFilters) {
-        acceptTags.push_back(contentTypeFilter.toStdString());
-    }
-
-    filter.acceptTags(acceptTags);
-    filter.rejectTags(rejectTags);
-    filter.query(m_searchQuery.toStdString());
-    if (m_currentLanguage != "")
-        filter.lang(m_currentLanguage.toStdString());
-    if (m_categoryFilter != "")
-        filter.category(m_categoryFilter.toStdString());
-
     if (m_local) {
-        filter.local(true);
-        filter.valid(true);
+        const auto filter = ContentManagerFilters::makeLocalBookFilter(
+            m_contentTypeFilters, m_searchQuery, m_currentLanguage,
+            m_categoryFilter);
         return mp_library->listBookIds(filter, m_sortBy, m_sortOrderAsc);
     } else {
+        kiwix::Filter filter;
         filter.remote(true);
         QMutexLocker locker(&remoteLibraryLocker);
         auto bookIds = mp_remoteLibrary->filter(filter);

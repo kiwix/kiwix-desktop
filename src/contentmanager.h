@@ -99,7 +99,7 @@ public slots:
     void setSortBy(const QString& sortBy, const bool sortOrderAsc);
     // eraseBook() asks for confirmation (reallyEraseBook() doesn't)
     void eraseBook(const QString& id);
-    void updateRemoteLibrary(const QString& content);
+    void updateRemoteLibrary(const QString& content, quint64 requestId);
     void updateLanguages(const QString& content);
     void updateCategories(const QString& content);
     void pauseBook(const QString& id, QModelIndex index);
@@ -204,6 +204,7 @@ private: // data
 
     ContentManagerModel *managerModel;
     QMutex remoteLibraryLocker;
+    quint64 m_latestRemoteRequestId = 0;
 
     QFileSystemWatcher m_watcher;
 

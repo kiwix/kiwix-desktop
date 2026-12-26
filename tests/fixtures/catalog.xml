@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>https://catalog.example.test/</id>
+  <title>Mock Kiwix catalog</title>
+  <updated>2026-01-01T00:00:00Z</updated>
+  <entry>
+    <id>matching-book</id>
+    <title>Matching title</title>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <summary>Matching description</summary>
+    <language>eng</language>
+    <category>education</category>
+    <tags>_pictures:yes;_videos:no</tags>
+  </entry>
+  <entry>
+    <id>rejected-tag-book</id>
+    <title>Matching title</title>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <summary>Matching description</summary>
+    <language>eng</language>
+    <category>education</category>
+    <tags>_pictures:no;_videos:no</tags>
+  </entry>
+  <entry>
+    <id>rejected-language-book</id>
+    <title>Matching title</title>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <summary>Matching description</summary>
+    <language>fra</language>
+    <category>education</category>
+    <tags>_pictures:yes;_videos:no</tags>
+  </entry>
+  <entry>
+    <id>rejected-category-book</id>
+    <title>Matching title</title>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <summary>Matching description</summary>
+    <language>eng</language>
+    <category>history</category>
+    <tags>_pictures:yes;_videos:no</tags>
+  </entry>
+  <entry>
+    <id>rejected-search-book</id>
+    <title>Unrelated title</title>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <summary>Unrelated description</summary>
+    <language>eng</language>
+    <category>education</category>
+    <tags>_pictures:yes;_videos:no</tags>
+  </entry>
+</feed>
