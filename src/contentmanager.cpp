@@ -934,6 +934,9 @@ void ContentManager::handleRemoteRequestFailed(const QString& error,
     m_remoteRequestFailed = true;
     setRemoteRequestPending(false);
 
+    // The view may still show the local books
+    updateModel();
+
     // Don't pile up error boxes if requests keep failing (e.g. when typing
     // in the search box while offline)
     if (m_remoteErrorBox) {
