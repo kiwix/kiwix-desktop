@@ -205,5 +205,6 @@
     "download-failed-text": "The download of {{ZIM}} was paused because of an error:\n{{ERROR}}\n\nResume the download to try again.",
     "download-write-error": "The downloaded data can't be written to the disk. The disk may be full or read-only.",
     "catalog-error-text": "Online catalog cannot be reached.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "no-samba-linux-kde": "Cannot open zim using smb:// protocol. Mount network attached storage via /etc/fstab, 'mount -t cifs' or 'systemd automount' and try again."
 }
