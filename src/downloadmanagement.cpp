@@ -17,20 +17,6 @@
 namespace
 {
 
-const std::string LTPREFIX = "libtorrent:";
-
-std::string toHexString(lt::sha1_hash const& s)
-{
-	std::stringstream ret;
-	ret << s;
-	return ret.str();
-}
-
-bool isLibtorrentDownloadId(const std::string& downloadId)
-{
-    return downloadId.substr(0, LTPREFIX.size()) == LTPREFIX;
-}
-
 std::string getDirPath(const std::string& path)
 {
     QFileInfo f(QString::fromStdString(path));
@@ -42,7 +28,8 @@ DownloadState::Status getDownloadStatus(QString status)
     if ( status == "active" )    return DownloadState::DOWNLOADING;
     if ( status == "paused" )    return DownloadState::PAUSED;
     if ( status == "waiting" )   return DownloadState::WAITING;
-    if ( status == "error" )     return DownloadState::DOWNLOAD_ERROR;
+    // A failed download is paused, so that it can be resumed by the user
+    if ( status == "error" )     return DownloadState::PAUSED;
     return DownloadState::UNKNOWN;
 }
 
@@ -224,23 +211,21 @@ lt::add_torrent_params makeLibtorrentParams(const kiwix::Book& book)
 
 } // unnamed namespace
 
-std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b, const std::string& downloadId)
+std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Book& b)
 {
     const auto d = std::make_shared<DownloadState>(DownloadState::PAUSED);
 
     // A download that cannot be restored is left without a torrent handle.
     // It is then reported as disappeared by the download updater thread.
-    if ( isLibtorrentDownloadId(downloadId) ) {
-        try {
-            const auto p = makeLibtorrentParams(b);
-            const auto th = m_libtorrentSession.add_torrent(p);
-            th.force_recheck();
-            th.pause();
-            d->torrentHandle = th;
-        } catch ( const std::exception& e ) {
-            std::cerr << "Failed to restore the download of book "
-                      << b.getId() << ": " << e.what() << std::endl;
-        }
+    try {
+        const auto p = makeLibtorrentParams(b);
+        const auto th = m_libtorrentSession.add_torrent(p);
+        th.force_recheck();
+        th.pause();
+        d->torrentHandle = th;
+    } catch ( const std::exception& e ) {
+        std::cerr << "Failed to restore the download of book "
+                  << b.getId() << ": " << e.what() << std::endl;
     }
 
     return d;
@@ -249,10 +234,9 @@ std::shared_ptr<DownloadState> DownloadManager::restoreDownload(const kiwix::Boo
 void DownloadManager::restoreDownloads()
 {
     for ( const auto& bookId : mp_library->getBookIds() ) {
-        const auto downloadId = mp_library->getBookDownloadId(bookId);
-        if ( ! downloadId.empty() ) {
+        if ( mp_library->isBookBeingDownloaded(bookId) ) {
             const kiwix::Book& book = mp_library->getBookById(bookId);
-            const auto newDownload = restoreDownload(book, downloadId);
+            const auto newDownload = restoreDownload(book);
             m_downloads.set(bookId, newDownload);
         }
     }
@@ -264,6 +248,10 @@ void DownloadManager::updateDownload(QString bookId)
     DownloadInfo downloadInfo;
     try {
         downloadInfo = getDownloadInfo(bookId);
+        if ( downloadInfo["status"].toString() == "error" ) {
+            // libtorrent doesn't pause the torrent after every error
+            pauseDownload(bookId);
+        }
     } catch ( ... ) {
         emit downloadDisappeared(bookId);
         return;
@@ -276,8 +264,30 @@ void DownloadManager::updateDownload(QString bookId)
 namespace
 {
 
+// If data can't be written (e.g. because the disk is full) libtorrent may
+// merely switch the torrent to the upload mode, without setting errc. Then the
+// torrent is still reported as being downloaded though nothing is downloaded
+// any more.
+bool isInUploadMode(const lt::torrent_status& status)
+{
+    return bool(status.flags & lt::torrent_flags::upload_mode);
+}
+
+QString getErrorText(const lt::torrent_status& status)
+{
+    if ( status.errc )
+        return QString::fromLocal8Bit(status.errc.message().c_str());
+
+    return isInUploadMode(status) ? gt("download-write-error") : QString();
+}
+
 QString torrentStatus2QString(const lt::torrent_status& status)
 {
+    // This must be checked first since a failed torrent is paused, too
+    if ( status.errc || isInUploadMode(status) ) {
+        return "error";
+    }
+
     if ( status.flags & lt::torrent_flags::paused ) {
         return "paused";
     }
@@ -311,6 +321,7 @@ DownloadInfo DownloadManager::getDownloadInfo(QString bookId) const
     const auto filePath = st.save_path + "/" + st.name;
     return {
              { "status"          , torrentStatus2QString(st)   },
+             { "error"           , getErrorText(st)            },
              { "completedLength" , QString::number(st.total_done) },
              { "totalLength"     , QString::number(st.total)     },
              { "downloadSpeed"   , QString::number(st.download_rate)   },
@@ -387,21 +398,18 @@ void DownloadManager::checkThatBookCanBeDownloaded(const kiwix::Book& book, cons
     checkThatBookCanBeSaved(book, downloadDirPath);
 }
 
-std::string DownloadManager::startDownload(const kiwix::Book& book)
+void DownloadManager::startDownload(const kiwix::Book& book)
 {
     const QString bookId = QString::fromStdString(book.getId());
     try {
         const auto params = makeLibtorrentParams(book);
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
-        const auto torrentHash = toHexString(params.ti->info_hashes().get_best());
-        return LTPREFIX + torrentHash;
     } catch ( const std::exception& e ) {
         std::cerr << "Failed to start the download of book " << book.getId()
                   << ": " << e.what() << std::endl;
         throw KiwixAppError(gt("error-title"), gt("bad-torrent-file"));
     }
-    return ""; // unreachable
 }
 
 void DownloadManager::addRequest(Action action, QString bookId)
@@ -435,6 +443,9 @@ void DownloadManager::resumeDownload(const QString& bookId)
 {
     const auto ds = getDownloadState(bookId);
     if ( ds && ds->torrentHandle.is_valid() ) {
+        // Try again if the download has failed
+        ds->torrentHandle.clear_error();
+        ds->torrentHandle.unset_flags(lt::torrent_flags::upload_mode);
         ds->torrentHandle.resume();
     }
 }

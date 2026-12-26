@@ -10,6 +10,8 @@
 #include <QWebEngineScriptCollection>
 #include <QDesktopServices>
 #include <QTemporaryFile>
+#include <QPointer>
+#include <QTimer>
 
 namespace
 {
@@ -98,8 +100,9 @@ void KProfile::openFile(QWebEngineDownloadRequest* download)
         QString tempFilePath = tempFile.fileName();
         tempFile.close();
         setDownloadFilePath(download, tempFilePath);
-        connect(download, &QWebEngineDownloadRequest::isFinishedChanged, [tempFilePath]() {
-            if(!QDesktopServices::openUrl(QUrl::fromLocalFile(tempFilePath)))
+        connect(download, &QWebEngineDownloadRequest::isFinishedChanged, [=]() {
+            if (download->state() != QWebEngineDownloadRequest::DownloadCompleted
+             || !QDesktopServices::openUrl(QUrl::fromLocalFile(tempFilePath)))
                 showInfoBox(gt("error-title"), gt("error-opening-file"), KiwixApp::instance()->getMainWindow());
         });
         download->accept();
@@ -119,12 +122,23 @@ void KProfile::saveFile(QWebEngineDownloadRequest* download)
     }
 
     setDownloadFilePath(download, fileName);
-    connect(download, &QWebEngineDownloadRequest::isFinishedChanged, this, &KProfile::downloadFinished);
+    connect(download, &QWebEngineDownloadRequest::isFinishedChanged, this, [=]() {
+        downloadFinished(download);
+    });
     download->accept();
 }
 
-void KProfile::downloadFinished()
+void KProfile::downloadFinished(QWebEngineDownloadRequest* download)
 {
+    // The finished signal is also emitted for downloads that failed.
+    if (download->state() != QWebEngineDownloadRequest::DownloadCompleted) {
+        showInfoBox(gt("error-title"),
+                    gt("error-saving-file"),
+                    KiwixApp::instance()->getMainWindow()
+        );
+        return;
+    }
+
     showInfoBox(gt("download-finished"),
                 gt("download-finished-message"),
                 KiwixApp::instance()->getMainWindow()
@@ -133,6 +147,7 @@ void KProfile::downloadFinished()
 
 void KProfile::startDownload(QWebEngineDownloadRequest* download)
 {
+    const QPointer<QWebEnginePage> page = download->page();
     const auto res = showKiwixMessageBox(
                             gt("save-or-open"),
                             gt("save-or-open-text"),
@@ -143,13 +158,17 @@ void KProfile::startDownload(QWebEngineDownloadRequest* download)
 
     if (res == KiwixMessageBox::YesClicked) {
         saveFile(download);
-        return;
-    }
-    if (res == KiwixMessageBox::NoClicked) {
+    } else if (res == KiwixMessageBox::NoClicked) {
         openFile(download);
-        return;
+    } else {
+        download->cancel();
     }
-    download->cancel();
+
+    // When a link is opened in a new tab, the tab is created before it is
+    // known that the target will be downloaded, and nothing gets loaded in it.
+    // The page is still in use by the caller, hence the delay.
+    const auto tabBar = KiwixApp::instance()->getTabWidget();
+    QTimer::singleShot(0, tabBar, [=]() { tabBar->closeTabIfEmpty(page); });
 }
 
 void ExternalReqInterceptor::interceptRequest(QWebEngineUrlRequestInfo &info)

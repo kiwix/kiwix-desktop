@@ -256,7 +256,9 @@ QWebEngineView* WebView::createWindow(QWebEnginePage::WebWindowType type)
       || type==QWebEnginePage::WebBrowserTab )
     {
         auto tabWidget = KiwixApp::instance()->getTabWidget();
-        return tabWidget->createNewTab(false, true)->getWebView();
+        auto webView = tabWidget->createNewTab(false, true)->getWebView();
+        webView->mp_opener = this;
+        return webView;
     }
     return nullptr;
 }

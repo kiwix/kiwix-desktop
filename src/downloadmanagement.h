@@ -73,7 +73,6 @@ public: // types
         NEWBORN,
         UNKNOWN,
         WAITING,
-        DOWNLOAD_ERROR,
         DOWNLOADING,
         PAUSE_REQUESTED,
         PAUSED,
@@ -182,8 +181,7 @@ signals:
     void downloadDisappeared(QString bookId);
 
 protected:
-    // returns the download id
-    std::string startDownload(const kiwix::Book& book);
+    void startDownload(const kiwix::Book& book);
 
 private: // types
     struct Request
@@ -205,7 +203,7 @@ private: // functions
     void resumeDownload(const QString& bookId);
     void updateDownload(QString bookId);
     void cancelDownload(const QString& bookId);
-    std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b, const std::string& downloadId);
+    std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b);
     void requestDownloadUpdates();
 
 private: // data

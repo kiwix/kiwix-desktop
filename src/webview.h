@@ -2,6 +2,7 @@
 #define WEBVIEW_H
 
 #include <QMenu>
+#include <QPointer>
 #include <QWebEngineView>
 #include <QIcon>
 #include <QWheelEvent>
@@ -43,6 +44,9 @@ public:
     const QIcon &icon() { return m_icon; }
     const QString &zimId() { return m_currentZimId; }
 
+    // The view this one was opened from, null if there is none or it's gone
+    WebView* opener() const { return mp_opener; }
+
     QMenu* getHistoryBackMenu() const;
     QMenu* getHistoryForwardMenu() const;
 
@@ -80,6 +84,7 @@ private:
     QMenu* createStandardContextMenu();
     QMenu* createLinkContextMenu();
     QJsonObject m_headers;
+    QPointer<WebView> mp_opener;
 };
 
 #endif // WEBVIEW_H

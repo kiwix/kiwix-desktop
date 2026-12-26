@@ -32,7 +32,6 @@ inline kiwix::Filter makeLocalBookFilter(const QStringList& contentTypeFilters,
         filter.category(categoryFilter.toStdString());
     }
     filter.local(true);
-    filter.valid(true);
 
     return filter;
 }

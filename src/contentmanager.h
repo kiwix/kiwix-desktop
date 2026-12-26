@@ -159,7 +159,6 @@ private: // functions
     // reallyEraseBook() doesn't ask for confirmation (unlike eraseBook())
     void reallyEraseBook(const QString& id, bool moveToTrash);
     void eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash);
-    bool eraseDownloadFilesFromComputer(const std::string& bookPath);
     void updateModel();
     quint64 invalidateRemoteRequest();
     void setRemoteRequestPending(bool pending);
@@ -191,6 +190,7 @@ private: // functions
     void removeDownload(QString bookId);
     void downloadDisappeared(QString bookId);
     void downloadCompleted(QString bookId, QString path);
+    void reportDownloadFailure(QString bookId, QString errorText);
 
 private: // data
     Library* mp_library;

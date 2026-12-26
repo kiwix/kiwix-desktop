@@ -20,7 +20,7 @@ signals:
 
 private slots:
     void startDownload(QWebEngineDownloadRequest*);
-    void downloadFinished();
+    void downloadFinished(QWebEngineDownloadRequest*);
     void saveFile(QWebEngineDownloadRequest*);
     void openFile(QWebEngineDownloadRequest*);
 };

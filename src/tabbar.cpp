@@ -6,6 +6,7 @@ class QMenu;
 #include "css_constants.h"
 #include <QAction>
 #include <QTimer>
+#include <QWebEngineHistory>
 #include <QWebEnginePage>
 #include <QToolButton>
 #include <QToolTip>
@@ -114,7 +115,10 @@ void TabBar::setNewTabButton(QAction* newTabAction)
     int idx = addTab("");
     setTabEnabled(idx, false);
     setTabButton(idx, QTabBar::LeftSide, tb);
-    tabButton(idx, QTabBar::RightSide)->deleteLater();
+    // The style decides on which side the close button is, so there may be
+    // no button on the right side.
+    if (QWidget *closeButton = tabButton(idx, QTabBar::RightSide))
+        closeButton->deleteLater();
     setTabButton(idx, QTabBar::RightSide, Q_NULLPTR);
     adjustTabButtonPositions();
 }
@@ -256,7 +260,9 @@ QString TabBar::currentArticleTitle()
 
 QSize TabBar::tabSizeHint(int index) const
 {
-    QWidget *w = mp_stackedWidget->widget(index);
+    // Qt may call this from the QTabBar setters used in our constructor,
+    // i.e. before setStackedWidget() has been called.
+    QWidget *w = mp_stackedWidget ? mp_stackedWidget->widget(index) : nullptr;
 
     if ((w && qobject_cast<ContentManagerView*>(w)) || index >= count() - 1)
         return QSize(36, 36); // the "Library" tab is only icon
@@ -290,6 +296,42 @@ void TabBar::closeTabsByZimId(const QString &id)
         if (zv && zv->getWebView()->zimId() == id) {
             closeTab(i);
         }
+    }
+}
+
+void TabBar::closeTabIfEmpty(QWebEnginePage *page)
+{
+    // url() can't be used here, it may already be set to the address that
+    // is being opened.
+    if (!page || !page->history()->currentItem().url().isEmpty())
+        return;
+
+    // Nothing was loaded in the tab, but a script may have filled it, for
+    // example after window.open('').
+    page->runJavaScript("document.body != null && document.body.hasChildNodes()",
+                        [=](const QVariant& hasContent) {
+        // The result is invalid if the page is being destroyed
+        if (hasContent.isValid() && !hasContent.toBool())
+            closeTabAndReturnToOpener(page);
+    });
+}
+
+void TabBar::closeTabAndReturnToOpener(const QWebEnginePage *page)
+{
+    for (int i = realTabCount() - 1 ; i >= 0 ; --i ) {
+        auto *zv = qobject_cast<ZimView*>(mp_stackedWidget->widget(i));
+        if (!zv || zv->getWebView()->page() != page)
+            continue;
+
+        if (i == currentIndex()) {
+            const auto opener = zv->getWebView()->opener();
+            const int openerIndex = opener
+                                  ? mp_stackedWidget->indexOf(opener->parentWidget())
+                                  : -1;
+            setCurrentIndex(openerIndex >= 0 ? openerIndex : i - 1);
+        }
+        closeTab(i);
+        return;
     }
 }
 
