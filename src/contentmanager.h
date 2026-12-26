@@ -2,6 +2,7 @@
 #define CONTENTMANAGER_H
 
 #include <QObject>
+#include <QPointer>
 #include <QThreadPool>
 #include "catalogsearchdebouncer.h"
 #include "library.h"
@@ -11,6 +12,8 @@
 #include "contentmanagermodel.h"
 #include "downloadmanagement.h"
 #include "minidownloader.h"
+
+class KiwixMessageBox;
 
 class ContentManager : public DownloadManager
 {
@@ -213,6 +216,7 @@ private: // data
     quint64 m_latestRemoteRequestId = 0;
     bool m_remoteRequestPending = false;
     bool m_remoteRequestFailed = false;
+    QPointer<KiwixMessageBox> m_remoteErrorBox;
 
     QFileSystemWatcher m_watcher;
 

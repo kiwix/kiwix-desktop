@@ -893,16 +893,16 @@ void ContentManager::updateRemoteLibrary(const QString& content, quint64 request
         try {
             loaded = OpdsRequestManager::readCatalogFeed(
                 content, getRemoteLibraryUrl(), remoteLibrary);
-            if (!loaded) {
-                errorMessage = tr("The online catalogue response could not be parsed.");
-            }
         } catch (const std::exception& error) {
             errorMessage = QString::fromUtf8(error.what());
         }
 
         QTimer::singleShot(0, this, [=]() {
             if (!loaded) {
-                handleRemoteRequestFailed(errorMessage, requestId);
+                handleRemoteRequestFailed(
+                    errorMessage.isEmpty() ? gt("catalog-parse-error")
+                                           : errorMessage,
+                    requestId);
                 return;
             }
 
@@ -933,7 +933,16 @@ void ContentManager::handleRemoteRequestFailed(const QString& error,
 
     m_remoteRequestFailed = true;
     setRemoteRequestPending(false);
-    emit this->error(gt("error-title"), error);
+
+    // Don't pile up error boxes if requests keep failing (e.g. when typing
+    // in the search box while offline)
+    if (m_remoteErrorBox) {
+        if (m_remoteErrorBox->isVisible()) {
+            return;
+        }
+        m_remoteErrorBox->deleteLater();
+    }
+    m_remoteErrorBox = showErrorBox(KiwixAppError(gt("error-title"), error), mp_view);
 }
 
 quint64 ContentManager::invalidateRemoteRequest()

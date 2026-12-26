@@ -53,13 +53,14 @@ KiwixMessageBox::~KiwixMessageBox()
     delete ui;
 }
 
-void showInfoBox(QString title, QString text, QWidget *parent)
+KiwixMessageBox* showInfoBox(QString title, QString text, QWidget *parent)
 {
     KiwixMessageBox *dialog = new KiwixMessageBox(title, text, true, parent);
     dialog->show();
     QObject::connect(dialog, &KiwixMessageBox::okClicked, [=]() {
         dialog->deleteLater();
     });
+    return dialog;
 }
 
 KiwixMessageBox::Result showKiwixMessageBox(QString title, QString text, QWidget *parent, QString leftTitle, QString rightTitle)
