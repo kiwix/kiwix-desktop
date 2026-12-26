@@ -132,6 +132,9 @@ ContentManager::ContentManager(Library* library)
     connect(this, &DownloadManager::downloadCancelled,
             this, &ContentManager::downloadWasCancelled);
 
+    connect(this, &DownloadManager::downloadFailed,
+            this, &ContentManager::handleDownloadFailure);
+
     connect(this, &DownloadManager::downloadStateChanged,
             managerModel, &ContentManagerModel::updateDownload);
 
@@ -541,6 +544,20 @@ void ContentManager::updateDownload(QString bookId, const DownloadInfo& download
             managerModel->updateDownload(bookId);
         }
     }
+}
+
+void ContentManager::handleDownloadFailure(QString bookId, QString errorText)
+{
+    if ( !getDownloadState(bookId) ) {
+        // The download was cancelled in the meantime
+        return;
+    }
+
+    const auto& book = mp_library->getBookById(bookId);
+    auto text = gt("download-failed-text");
+    text = text.replace("{{ZIM}}", QString::fromStdString(book.getTitle()));
+    text = text.replace("{{ERROR}}", errorText);
+    handleError(gt("error-title"), text);
 }
 
 void ContentManager::handleError(QString errSummary, QString errDetails)

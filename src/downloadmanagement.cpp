@@ -4,6 +4,7 @@
 #include "kiwixmessagebox.h"
 #include "useragent.h"
 
+#include <libtorrent/alert_types.hpp>
 #include <libtorrent/magnet_uri.hpp>
 #include <libtorrent/settings_pack.hpp>
 
@@ -93,6 +94,7 @@ std::shared_ptr<DownloadState> DownloadState::createRestored()
 {
     const auto d = std::make_shared<DownloadState>(PAUSED);
     d->restored = true;
+    d->mustReportFailure = false; // not until the user resumes the download
     return d;
 }
 
@@ -258,11 +260,61 @@ void DownloadManager::restoreDownloads()
     }
 }
 
+void DownloadManager::collectFileErrors()
+{
+    std::vector<lt::alert*> alerts;
+    m_libtorrentSession.pop_alerts(&alerts);
+    for ( const auto alert : alerts ) {
+        const auto fileErrorAlert = lt::alert_cast<lt::file_error_alert>(alert);
+        if ( !fileErrorAlert )
+            continue;
+
+        const auto errorText = fileErrorAlert->error.message();
+        for ( const auto& bookId : m_downloads.keys() ) {
+            const auto ds = getDownloadState(bookId);
+            if ( ds && ds->torrentHandle == fileErrorAlert->handle ) {
+                ds->fileError = QString::fromLocal8Bit(errorText.c_str());
+            }
+        }
+    }
+}
+
+void DownloadManager::checkForFailure(const QString& bookId)
+{
+    const auto ds = getDownloadState(bookId);
+    if ( !ds || !ds->torrentHandle.is_valid() || !ds->mustReportFailure )
+        return;
+
+    // If data can't be written (e.g. because the disk is full) libtorrent may
+    // merely switch the torrent to the upload mode. Then the torrent is still
+    // reported as being downloaded though nothing is downloaded any more.
+    const auto th = ds->torrentHandle;
+    const auto st = th.status();
+
+    // This must be done after obtaining the status. Otherwise an error occurring
+    // in between would be reported without its reason.
+    collectFileErrors();
+
+    const bool isInUploadMode = bool(st.flags & lt::torrent_flags::upload_mode);
+    if ( !st.errc && !isInUploadMode )
+        return;
+
+    th.pause();
+    ds->mustReportFailure = false;
+    const auto errorText = st.errc
+                         ? QString::fromLocal8Bit(st.errc.message().c_str())
+                         : ds->fileError;
+    std::cerr << "The download of book " << bookId.toStdString()
+              << " failed: " << errorText.toStdString() << std::endl;
+    emit downloadFailed(bookId, errorText);
+}
+
 void DownloadManager::updateDownload(QString bookId)
 {
     const auto updateRequestTime = std::chrono::steady_clock::now();
     DownloadInfo downloadInfo;
     try {
+        checkForFailure(bookId);
         downloadInfo = getDownloadInfo(bookId);
     } catch ( ... ) {
         // Either the download is not known to libtorrent (because it couldn't
@@ -396,6 +448,7 @@ void DownloadManager::startDownload(const kiwix::Book& book)
         const auto downloadState = getDownloadState(bookId);
         downloadState->torrentHandle = m_libtorrentSession.add_torrent(params);
         downloadState->hasStarted = true;
+        downloadState->mustReportFailure = true;
     } catch ( const std::exception& e ) {
         std::cerr << "Failed to start the download of book " << book.getId()
                   << ": " << e.what() << std::endl;
@@ -445,6 +498,12 @@ void DownloadManager::resumeDownload(const QString& bookId)
     const auto ds = getDownloadState(bookId);
     if ( ds ) {
         if ( ds->torrentHandle.is_valid() ) {
+            // Try again if the download has failed
+            collectFileErrors();
+            ds->fileError.clear();
+            ds->mustReportFailure = true;
+            ds->torrentHandle.clear_error();
+            ds->torrentHandle.unset_flags(lt::torrent_flags::upload_mode);
             ds->torrentHandle.resume();
         } else {
             emit torrentFileNeeded(bookId);

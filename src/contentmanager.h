@@ -186,6 +186,7 @@ private: // functions
     void torrentFileDownloadFailed(QString id, QString url);
     void removeDownload(QString bookId);
     void downloadCompleted(QString bookId, QString path);
+    void handleDownloadFailure(QString bookId, QString errorText);
 
 private: // data
     Library* mp_library;

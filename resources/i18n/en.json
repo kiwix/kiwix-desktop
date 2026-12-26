@@ -201,5 +201,6 @@
     "theme-light": "Light",
     "theme-dark": "Dark",
     "overwrite-file": "Overwrite file",
-    "overwrite-file-text": "The file <b>{{FILE}}</b> already exists. Do you want to overwrite it?"
+    "overwrite-file-text": "The file <b>{{FILE}}</b> already exists. Do you want to overwrite it?",
+    "download-failed-text": "The download of {{ZIM}} was paused because of an error:\n{{ERROR}}\n\nResume the download to try again."
 }

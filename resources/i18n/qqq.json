@@ -205,5 +205,6 @@
 	"theme-light": "Option for using the light theme.",
 	"theme-dark": "Option for using the dark theme.",
 	"overwrite-file": "Title of the message box asking whether to overwrite an existing file.",
-	"overwrite-file-text": "Text of the message box asking whether to overwrite an existing file. <code><nowiki>{{FILE}}</nowiki></code> is replaced with the name of the file."
+	"overwrite-file-text": "Text of the message box asking whether to overwrite an existing file. <code><nowiki>{{FILE}}</nowiki></code> is replaced with the name of the file.",
+	"download-failed-text": "Error message shown when a download fails, e.g. because the disk is full. {{ZIM}} is replaced with the title of the book and {{ERROR}} with the reason of the failure (usually provided by the operating system)."
 }
