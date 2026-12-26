@@ -78,6 +78,7 @@ private slots:
     void onHeadersReceived(const QString& headersJSONStr);
     void onNavigationRequested(const QString& url, const QString& anchor);
     void updateBackgroundColor();
+    void reloadIfMissingZimWasFound();
 
 private:
     void addHistoryItemAction(QMenu *menu, const QWebEngineHistoryItem &item, int n) const;
@@ -85,6 +86,7 @@ private:
     QMenu* createLinkContextMenu();
     QJsonObject m_headers;
     QPointer<WebView> mp_opener;
+    bool m_zimIsMissing = false;
 };
 
 #endif // WEBVIEW_H

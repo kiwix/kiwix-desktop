@@ -61,6 +61,24 @@ QString getZimIdFromUrl(QUrl url)
     return url.host().split('.')[0];
 }
 
+namespace
+{
+
+bool isZimMissing(const QString& zimId)
+{
+    if (zimId.isEmpty())
+        return false; // nothing is loaded in the tab
+
+    try {
+        KiwixApp::instance()->getLibrary()->getArchive(zimId);
+        return false;
+    } catch (const std::out_of_range&) {
+        return true;
+    }
+}
+
+} // unnamed namespace
+
 WebView::WebView(QWidget *parent)
     : QWebEngineView(parent)
 {
@@ -71,6 +89,8 @@ WebView::WebView(QWidget *parent)
     connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
             this, &WebView::updateBackgroundColor);
     QObject::connect(this, &QWebEngineView::urlChanged, this, &WebView::onUrlChanged);
+    connect(KiwixApp::instance()->getContentManager(), &ContentManager::booksChanged,
+            this, &WebView::reloadIfMissingZimWasFound);
     connect(this->page(), &QWebEnginePage::linkHovered, this, [=] (const QString& url) {
         m_linkHovered = url;
     });
@@ -271,11 +291,25 @@ void WebView::onUrlChanged(const QUrl& url) {
         return;
     }
     m_currentZimId = zimId;
+    m_zimIsMissing = isZimMissing(zimId);
     emit zimIdChanged(m_currentZimId);
     m_icon = app->getLibrary()->getBookIcon(m_currentZimId);
     auto zoomFactor = app->getSettingsManager()->getZoomFactorByZimId(zimId);
     this->setZoomFactor(zoomFactor);
     emit iconChanged(m_icon);
+}
+
+// Restored tabs may be opened before their ZIM files are found in the monitored
+// directories
+void WebView::reloadIfMissingZimWasFound()
+{
+    if (!m_zimIsMissing || isZimMissing(m_currentZimId))
+        return;
+
+    // Make onUrlChanged() update everything that depends on the ZIM file
+    m_currentZimId.clear();
+    onUrlChanged(url());
+    reload();
 }
 
 void WebView::wheelEvent(QWheelEvent *event) {
