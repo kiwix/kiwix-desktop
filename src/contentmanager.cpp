@@ -690,22 +690,38 @@ static const char MSG_FOR_PREVENTED_RMSTAR_OPERATION[] = R"(
     BUG: on your computer.
 )";
 
+// Returns all the parts (.zimaa, .zimab, ...) of a split ZIM file,
+// or just the file itself if it isn't split.
+static QStringList getZimFileParts(const QString& zimPath)
+{
+    if (!zimPath.endsWith(".zimaa"))
+        return {zimPath};
+
+    QStringList parts;
+    const QString basePath = zimPath.chopped(2);
+    for (char c1 = 'a'; c1 <= 'z'; ++c1) {
+        for (char c2 = 'a'; c2 <= 'z'; ++c2) {
+            const QString part = basePath + QChar(c1) + QChar(c2);
+            if (!QFileInfo::exists(part))
+                return parts;
+            parts.append(part);
+        }
+    }
+    return parts;
+}
+
 void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash)
 {
-    const std::string dirPath = kiwix::removeLastPathElement(bookPath);
-    const std::string fileGlob = kiwix::getLastPathElement(bookPath) + "*";
-
-    if ( fileGlob == "*" ) {
+    if (bookPath.empty() || kiwix::getLastPathElement(bookPath).empty()) {
         std::cerr << MSG_FOR_PREVENTED_RMSTAR_OPERATION << std::endl;
         return;
     }
 
-    QDir dir(QString::fromStdString(dirPath), QString::fromStdString(fileGlob));
-    for(const QString& file: dir.entryList()) {
+    for (const QString& file : getZimFileParts(QString::fromStdString(bookPath))) {
         if (moveToTrash)
-            QFile::moveToTrash(dir.filePath(file));
+            QFile::moveToTrash(file);
         else
-            dir.remove(file);
+            QFile::remove(file);
     }
 }
 
