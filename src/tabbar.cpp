@@ -100,6 +100,7 @@ void TabBar::setStackedWidget(QStackedWidget *widget) {
 
 void TabBar::setContentManagerView(ContentManagerView* view)
 {
+    logger->info("Adding widget");
     mp_stackedWidget->addWidget(view);
     mp_stackedWidget->show();
     int idx = addTab(themeAwareIcon("kiwix-logo"), "");

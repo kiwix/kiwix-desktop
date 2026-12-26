@@ -1,4 +1,5 @@
 #include "stylesheettemplate.h"
+#include "log.h"
 
 #include <QRegularExpression>
 #include <QDebug>
@@ -23,7 +24,7 @@ QString keepThemeBlocks(const QString &styleSheet, const QString &themeName)
                 --depth;
         }
         if (depth > 0)
-            qWarning() << "Unterminated @theme block:" << match.captured(1);
+            logger->warn("Unterminated @theme block: %s", qPrintable(match.captured(1)));
         if (match.captured(1) == themeName) {
             const qsizetype contentEnd = depth == 0 ? end - 1 : end;
             result += styleSheet.mid(match.capturedEnd(), contentEnd - match.capturedEnd());
@@ -61,8 +62,7 @@ QString renderStyleSheetTemplate(QString styleSheet, const QString &themeName,
 
     static const QRegularExpression unknownName("\\{\\{\\w+\\}\\}");
     if (styleSheet.contains(unknownName))
-        qWarning() << "Unknown theme value in style sheet:"
-                   << unknownName.match(styleSheet).captured();
+        logger->warn("Unknown theme value in style sheet: %s", qPrintable(unknownName.match(styleSheet).captured()));
     return styleSheet;
 }
 
