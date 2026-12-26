@@ -156,6 +156,7 @@ HEADERS += \
     src/webpage.h \
     src/about.h \
     src/contentmanager.h \
+    src/contentmanagerfilter.h \
     src/tabbar.h \
     src/contentmanagerside.h \
     src/readinglistbar.h \

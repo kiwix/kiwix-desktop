@@ -6,29 +6,49 @@
 #include <kiwix/library.h>
 #include <kiwix/manager.h>
 
+class HttpClient;
+
 class OpdsRequestManager : public QObject
 {
     Q_OBJECT
 
 public:
-    OpdsRequestManager();
+    explicit OpdsRequestManager(HttpClient* httpClient);
     ~OpdsRequestManager() {}
 
 public:
-    void doUpdate(const QString& currentLanguage, const QString& categoryFilter);
+    void doUpdate(const QString& currentLanguage,
+                  const QString& categoryFilter,
+                  const QString& search,
+                  const QStringList& contentTypeFilters,
+                  quint64 requestId);
+    static QUrlQuery buildEntriesQuery(const QString& currentLanguage,
+                                       const QString& categoryFilter,
+                                       const QString& search,
+                                       const QStringList& contentTypeFilters);
+    static QUrl buildCatalogUrl(const QString& host,
+                                int port,
+                                const QString& path,
+                                const QUrlQuery& query);
     void getLanguagesFromOpds();
     void getCategoriesFromOpds();
 
+protected:
+    virtual QNetworkReply* opdsResponseFromPath(
+        const QString &path, const QUrlQuery &query = QUrlQuery());
+
 private:
-    QNetworkReply* opdsResponseFromPath(const QString &path, const QUrlQuery &query = QUrlQuery());
+    HttpClient* mp_httpClient;
+    QPointer<QNetworkReply> m_entriesReply;
+    quint64 m_currentRequestId = 0;
 
 signals:
-    void requestReceived(const QString&);
+    void requestReceived(const QString&, quint64 requestId);
     void languagesReceived(const QString&);
     void categoriesReceived(const QString&);
 
 public slots:
-    void receiveContent(QNetworkReply*);
+    void receiveContent(QNetworkReply*, quint64 requestId);
     void receiveLanguages(QNetworkReply*);
     void receiveCategories(QNetworkReply*);
 
