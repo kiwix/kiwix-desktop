@@ -219,7 +219,7 @@ void KiwixApp::openZimFile(const QString &zimfile)
             //  Check whether file is served from local network device over smb://
             if(location.scheme() == "smb")
             {
-                qWarning("Cannot open zim using smb. Mount network attached storage via /etc/fstab, 'mount -t cifs' or 'systemd automount' and try again.");
+                showMessage(gt("no-samba-linux-kde"), gt("zim-open-fail-title"), QMessageBox::Warning);
                 return;
             }
             else if(location.isLocalFile())

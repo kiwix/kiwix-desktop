@@ -200,5 +200,6 @@
     "theme-light": "Light",
     "theme-dark": "Dark",
     "overwrite-file": "Overwrite file",
-    "overwrite-file-text": "The file <b>{{FILE}}</b> already exists. Do you want to overwrite it?"
+    "overwrite-file-text": "The file <b>{{FILE}}</b> already exists. Do you want to overwrite it?",
+    "no-samba-linux-kde": "Cannot open zim using smb:// protocol. Mount network attached storage via /etc/fstab, 'mount -t cifs' or 'systemd automount' and try again."
 }
