@@ -1,6 +1,8 @@
 #include "opdsrequestmanager.h"
 #include "httpclient.h"
 
+#include <utility>
+
 OpdsRequestManager::OpdsRequestManager(HttpClient* httpClient)
     : mp_httpClient(httpClient)
 {
@@ -70,16 +72,38 @@ QUrl OpdsRequestManager::buildCatalogUrl(const QString& host,
     return url;
 }
 
+bool OpdsRequestManager::readCatalogFeed(const QString& content,
+                                         const QString& contentOriginUri,
+                                         kiwix::LibraryPtr& library)
+{
+    auto parsedLibrary = kiwix::Library::create();
+    kiwix::Manager manager(parsedLibrary);
+    if (!manager.readOpds(content.toStdString(),
+                          contentOriginUri.toStdString())) {
+        return false;
+    }
+
+    library = std::move(parsedLibrary);
+    return true;
+}
+
+void OpdsRequestManager::invalidateRequest(quint64 requestId)
+{
+    m_currentRequestId = requestId;
+    auto reply = m_entriesReply;
+    m_entriesReply = nullptr;
+    if (reply) {
+        reply->abort();
+    }
+}
+
 void OpdsRequestManager::doUpdate(const QString& currentLanguage,
                                   const QString& categoryFilter,
                                   const QString& search,
                                   const QStringList& contentTypeFilters,
                                   quint64 requestId)
 {
-    m_currentRequestId = requestId;
-    if (m_entriesReply) {
-        m_entriesReply->abort();
-    }
+    invalidateRequest(requestId);
 
     const auto query = buildEntriesQuery(
         currentLanguage, categoryFilter, search, contentTypeFilters);
@@ -143,6 +167,13 @@ void OpdsRequestManager::receiveContent(QNetworkReply *mp_reply, quint64 request
     }
 
     m_entriesReply = nullptr;
+    if (mp_reply->error() != QNetworkReply::NoError) {
+        const auto error = mp_reply->errorString();
+        mp_reply->deleteLater();
+        emit(requestFailed(error, requestId));
+        return;
+    }
+
     emit(requestReceived(replyContent(mp_reply), requestId));
 }
 

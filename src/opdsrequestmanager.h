@@ -22,6 +22,7 @@ public:
                   const QString& search,
                   const QStringList& contentTypeFilters,
                   quint64 requestId);
+    void invalidateRequest(quint64 requestId);
     static QUrlQuery buildEntriesQuery(const QString& currentLanguage,
                                        const QString& categoryFilter,
                                        const QString& search,
@@ -30,6 +31,9 @@ public:
                                 int port,
                                 const QString& path,
                                 const QUrlQuery& query);
+    static bool readCatalogFeed(const QString& content,
+                                const QString& contentOriginUri,
+                                kiwix::LibraryPtr& library);
     void getLanguagesFromOpds();
     void getCategoriesFromOpds();
 
@@ -44,6 +48,7 @@ private:
 
 signals:
     void requestReceived(const QString&, quint64 requestId);
+    void requestFailed(const QString& error, quint64 requestId);
     void languagesReceived(const QString&);
     void categoriesReceived(const QString&);
 

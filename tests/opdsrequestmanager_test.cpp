@@ -1,4 +1,5 @@
 #include "opdsrequestmanager.h"
+#include "catalogsearchdebouncer.h"
 #include "contentmanagerfilter.h"
 #include "httpclient.h"
 
@@ -29,6 +30,13 @@ public:
         m_offset = 0;
         setFinished(true);
         emit readyRead();
+        emit finished();
+    }
+
+    void finishWithError(NetworkError error, const QString& message)
+    {
+        setError(error, message);
+        setFinished(true);
         emit finished();
     }
 
@@ -142,6 +150,133 @@ private slots:
         QCOMPARE(items.constFirst().second, QString("-1"));
     }
 
+    void onlineSearchDebouncesRapidChangesAndClear()
+    {
+        CatalogSearchDebouncer debouncer;
+        QSignalSpy changed(&debouncer, &CatalogSearchDebouncer::onlineSearchChanged);
+        QSignalSpy ready(&debouncer, &CatalogSearchDebouncer::onlineSearchReady);
+        debouncer.setLocal(false);
+
+        debouncer.setSearch("w");
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(ready.count(), 0);
+        QTest::qWait(150);
+
+        debouncer.setSearch("wikipedia");
+        QCOMPARE(changed.count(), 2);
+        QTest::qWait(200);
+        QCOMPARE(ready.count(), 0);
+
+        QTRY_COMPARE(ready.count(), 1);
+        QCOMPARE(ready.constFirst().constFirst().toString(), QString("wikipedia"));
+        QTest::qWait(350);
+        QCOMPARE(ready.count(), 1);
+
+        debouncer.setSearch(QString());
+        QTRY_COMPARE(ready.count(), 2);
+        QCOMPARE(ready.at(1).at(0).toString(), QString());
+
+        debouncer.setSearch("retry");
+        QVERIFY(debouncer.isActive());
+        debouncer.flush();
+        QCOMPARE(ready.count(), 3);
+        QCOMPARE(ready.at(2).at(0).toString(), QString("retry"));
+        QVERIFY(!debouncer.isActive());
+    }
+
+    void localSearchIsImmediateAndCancelsOnlineDebounce()
+    {
+        CatalogSearchDebouncer debouncer;
+        QSignalSpy ready(&debouncer, &CatalogSearchDebouncer::onlineSearchReady);
+        QSignalSpy localReady(&debouncer, &CatalogSearchDebouncer::localSearchReady);
+
+        debouncer.setLocal(false);
+        debouncer.setSearch("obsolete");
+        QVERIFY(debouncer.isActive());
+        debouncer.setLocal(true);
+        QVERIFY(!debouncer.isActive());
+
+        debouncer.setSearch("local");
+        QCOMPARE(localReady.count(), 1);
+        QCOMPARE(localReady.constFirst().constFirst().toString(), QString("local"));
+        debouncer.setSearch(QString());
+        QCOMPARE(localReady.count(), 2);
+        QCOMPARE(localReady.at(1).at(0).toString(), QString());
+
+        QTest::qWait(350);
+        QCOMPARE(ready.count(), 0);
+    }
+
+    void debouncedSearchInvalidatesStaleRequest()
+    {
+        CatalogSearchDebouncer debouncer;
+        MockOpdsRequestManager manager;
+        QSignalSpy failed(&manager, &OpdsRequestManager::requestFailed);
+        quint64 requestId = 1;
+        debouncer.setLocal(false);
+        manager.doUpdate("eng", "education", "old", QStringList(), requestId);
+        auto staleReply = manager.replies.constLast();
+
+        connect(&debouncer, &CatalogSearchDebouncer::onlineSearchChanged,
+                &manager, [&manager, &requestId](const QString&) {
+            manager.invalidateRequest(++requestId);
+        });
+        connect(&debouncer, &CatalogSearchDebouncer::onlineSearchReady,
+                &manager, [&manager, &requestId](const QString& search) {
+            manager.doUpdate("eng", "education", search, QStringList(),
+                             ++requestId);
+        });
+
+        debouncer.setSearch("new");
+        QVERIFY(staleReply->wasAborted());
+        QCOMPARE(manager.paths.size(), 1);
+        staleReply->finishWithError(QNetworkReply::HostNotFoundError,
+                                    "obsolete failure");
+        QCOMPARE(failed.count(), 0);
+
+        QTRY_COMPARE(manager.paths.size(), 2);
+        QCOMPARE(manager.queries.constLast().queryItemValue("q"),
+                 QString("new"));
+    }
+
+    void immediateFilterUpdateCancelsPendingSearch()
+    {
+        CatalogSearchDebouncer debouncer;
+        MockOpdsRequestManager manager;
+        quint64 requestId = 1;
+        debouncer.setLocal(false);
+        manager.doUpdate("eng", "education", QString(), QStringList(),
+                         requestId);
+
+        debouncer.setSearch("wikipedia");
+        debouncer.cancel();
+        manager.doUpdate("eng", "geography", "wikipedia", QStringList(),
+                         ++requestId);
+
+        QCOMPARE(manager.paths.size(), 2);
+        QCOMPARE(manager.queries.constLast().queryItemValue("category"),
+                 QString("geography"));
+        QTest::qWait(350);
+        QCOMPARE(manager.paths.size(), 2);
+    }
+
+    void invalidCatalogFeedPreservesPreviousLibrary()
+    {
+        QFile fixture(OPDS_FIXTURE_PATH);
+        QVERIFY(fixture.open(QIODevice::ReadOnly));
+        const auto fixtureContent = QString::fromUtf8(fixture.readAll());
+
+        auto library = kiwix::Library::create();
+        QVERIFY(OpdsRequestManager::readCatalogFeed(
+            fixtureContent, "https://catalog.example.test/", library));
+        const auto previousLibrary = library;
+
+        QVERIFY(!OpdsRequestManager::readCatalogFeed(
+            "<invalid", "https://catalog.example.test/", library));
+        QVERIFY(library == previousLibrary);
+        QCOMPARE(library->filter(kiwix::Filter()).size(), size_t(5));
+    }
+
     void localLibraryFilteringRetainsAllCriteria()
     {
         QFile fixture(OPDS_FIXTURE_PATH);
@@ -149,9 +284,9 @@ private slots:
         const auto fixtureContent = fixture.readAll();
 
         auto sourceLibrary = kiwix::Library::create();
-        kiwix::Manager opdsManager(sourceLibrary);
-        QVERIFY(opdsManager.readOpds(fixtureContent.toStdString(),
-                                     "https://catalog.example.test/"));
+        QVERIFY(OpdsRequestManager::readCatalogFeed(
+            QString::fromUtf8(fixtureContent), "https://catalog.example.test/",
+            sourceLibrary));
 
         auto library = kiwix::Library::create();
         kiwix::LibraryManipulator manager(library);
@@ -195,6 +330,7 @@ private slots:
 
         MockOpdsRequestManager manager;
         QSignalSpy received(&manager, &OpdsRequestManager::requestReceived);
+        QSignalSpy failed(&manager, &OpdsRequestManager::requestFailed);
 
         manager.doUpdate("eng", "education", QString(), QStringList(), 1);
         auto staleReply = manager.replies.constLast();
@@ -206,12 +342,44 @@ private slots:
                                              "/catalog/v3/entries"}));
         QCOMPARE(manager.queries.at(1).queryItemValue("q"), QString("new query"));
 
-        staleReply->finishWithBody("stale response");
+        staleReply->finishWithError(QNetworkReply::HostNotFoundError,
+                                    "stale failure");
         QCOMPARE(received.count(), 0);
+        QCOMPARE(failed.count(), 0);
 
         currentReply->finishWithBody(fixtureContent);
         QCOMPARE(received.count(), 1);
         QCOMPARE(received.at(0).at(0).toByteArray(), fixtureContent);
+        QCOMPARE(received.at(0).at(1).toULongLong(), quint64(2));
+    }
+
+    void failedEntriesRequestCanRetrySameSearch()
+    {
+        QFile fixture(OPDS_FIXTURE_PATH);
+        QVERIFY(fixture.open(QIODevice::ReadOnly));
+        const auto fixtureContent = fixture.readAll();
+
+        MockOpdsRequestManager manager;
+        QSignalSpy received(&manager, &OpdsRequestManager::requestReceived);
+        QSignalSpy failed(&manager, &OpdsRequestManager::requestFailed);
+        const QString search = "same search";
+
+        manager.doUpdate("eng", "education", search, {"_pictures:yes"}, 1);
+        auto failedReply = manager.replies.constLast();
+        failedReply->finishWithError(QNetworkReply::HostNotFoundError,
+                                     "catalogue unavailable");
+        QCOMPARE(failed.count(), 1);
+        QCOMPARE(failed.at(0).at(0).toString(), QString("catalogue unavailable"));
+        QCOMPARE(failed.at(0).at(1).toULongLong(), quint64(1));
+        QCOMPARE(received.count(), 0);
+
+        manager.doUpdate("eng", "education", search, {"_pictures:yes"}, 2);
+        QCOMPARE(manager.queries.size(), 2);
+        QCOMPARE(manager.queries.at(0).query(QUrl::FullyEncoded),
+                 manager.queries.at(1).query(QUrl::FullyEncoded));
+        manager.replies.constLast()->finishWithBody(fixtureContent);
+
+        QCOMPARE(received.count(), 1);
         QCOMPARE(received.at(0).at(1).toULongLong(), quint64(2));
     }
 };

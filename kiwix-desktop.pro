@@ -97,6 +97,7 @@ SOURCES += \
     src/webpage.cpp \
     src/about.cpp \
     src/contentmanager.cpp \
+    src/catalogsearchdebouncer.cpp \
     src/contentmanagerview.cpp \
     src/contentmanagertreeview.cpp \
     src/tabbar.cpp \
@@ -157,6 +158,7 @@ HEADERS += \
     src/about.h \
     src/contentmanager.h \
     src/contentmanagerfilter.h \
+    src/catalogsearchdebouncer.h \
     src/tabbar.h \
     src/contentmanagerside.h \
     src/readinglistbar.h \

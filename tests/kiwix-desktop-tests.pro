@@ -9,8 +9,10 @@ DEFINES += OPDS_FIXTURE_PATH=\\\"$$PWD/fixtures/catalog.xml\\\"
 
 SOURCES += \
     opdsrequestmanager_test.cpp \
+    ../src/catalogsearchdebouncer.cpp \
     ../src/opdsrequestmanager.cpp
 
 HEADERS += \
+    ../src/catalogsearchdebouncer.h \
     ../src/contentmanagerfilter.h \
     ../src/opdsrequestmanager.h

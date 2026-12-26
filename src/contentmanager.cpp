@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMessageBox>
+#include <QTimer>
 #include "contentmanagermodel.h"
 #include <zim/error.h>
 #include <zim/item.h>
@@ -24,6 +25,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include "contentmanagerheader.h"
 #include <QDesktopServices>
+#include <exception>
 
 #ifndef QT_NO_DEBUG
 #define DBGOUT(X) qDebug().nospace() << "DBG: " << X
@@ -121,12 +123,28 @@ ContentManager::ContentManager(Library* library)
     setCurrentContentTypeFilter(getSettingsManager()->getContentType());
     connect(mp_library, &Library::booksChanged, this, [=]() {emit(this->booksChanged());});
     connect(this, &ContentManager::filterParamsChanged, this, &ContentManager::updateLibrary);
+    connect(&m_searchDebouncer, &CatalogSearchDebouncer::localSearchReady,
+            this, [this](const QString&) { emit booksChanged(); });
+    connect(&m_searchDebouncer, &CatalogSearchDebouncer::onlineSearchChanged,
+            this, [this](const QString&) {
+        m_remoteRequestFailed = false;
+        invalidateRemoteRequest();
+        setRemoteRequestPending(true);
+    });
+    connect(&m_searchDebouncer, &CatalogSearchDebouncer::onlineSearchReady,
+            this, [this](const QString&) {
+        if (!m_local) {
+            updateLibrary();
+        }
+    });
     connect(this, &ContentManager::booksChanged, this, [=]() {
         updateModel();
         setCategories();
         setLanguages();
     });
     connect(&m_remoteLibraryManager, &OpdsRequestManager::requestReceived, this, &ContentManager::updateRemoteLibrary);
+    connect(&m_remoteLibraryManager, &OpdsRequestManager::requestFailed,
+            this, &ContentManager::handleRemoteRequestFailed);
     connect(mp_view->getView(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(onCustomContextMenu(const QPoint &)));
     connect(this, &ContentManager::pendingRequest, mp_view, &ContentManagerView::showLoader);
     connect(treeView, &QTreeView::doubleClicked, this, &ContentManager::openBookWithIndex);
@@ -270,6 +288,7 @@ void ContentManager::setLocal(bool local) {
         return;
     }
     m_local = local;
+    m_searchDebouncer.setLocal(local);
     emit(filterParamsChanged());
     setCategories();
     setLanguages();
@@ -862,38 +881,56 @@ void ContentManager::setCurrentContentTypeFilter(FilterList contentTypeFiltersPa
 }
 
 void ContentManager::updateLibrary() {
+    m_searchDebouncer.cancel();
     if (m_local) {
-        emit(pendingRequest(false));
+        invalidateRemoteRequest();
+        m_remoteRequestFailed = false;
+        setRemoteRequestPending(false);
         emit(booksChanged());
         return;
     }
+
+    m_remoteRequestFailed = false;
+    setRemoteRequestPending(true);
+    const auto requestId = invalidateRemoteRequest();
     try {
-        emit(pendingRequest(true));
-        quint64 requestId;
-        {
-            QMutexLocker locker(&remoteLibraryLocker);
-            requestId = ++m_latestRemoteRequestId;
-        }
         m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter,
                                         m_searchQuery, m_contentTypeFilters,
                                         requestId);
-    } catch (std::runtime_error&) {}
+    } catch (const std::runtime_error& error) {
+        handleRemoteRequestFailed(QString::fromUtf8(error.what()), requestId);
+    }
 }
 
 void ContentManager::updateRemoteLibrary(const QString& content, quint64 requestId) {
+    kiwix::LibraryPtr remoteLibrary;
     {
         QMutexLocker locker(&remoteLibraryLocker);
         if (requestId != m_latestRemoteRequestId) {
             return;
         }
+        remoteLibrary = mp_remoteLibrary;
     }
 
-    (void) QtConcurrent::run([=]() {
-        auto remoteLibrary = kiwix::Library::create();
-        kiwix::Manager manager(remoteLibrary);
-        manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
+    (void) QtConcurrent::run([=]() mutable {
+        bool loaded = false;
+        QString errorMessage;
+        try {
+            loaded = OpdsRequestManager::readCatalogFeed(
+                content, getRemoteLibraryUrl(), remoteLibrary);
+            if (!loaded) {
+                errorMessage = tr("The online catalogue response could not be parsed.");
+            }
+        } catch (const std::exception& error) {
+            errorMessage = QString::fromUtf8(error.what());
+        }
 
         QTimer::singleShot(0, this, [=]() {
+            if (!loaded) {
+                handleRemoteRequestFailed(errorMessage, requestId);
+                return;
+            }
+
             {
                 QMutexLocker locker(&remoteLibraryLocker);
                 if (requestId != m_latestRemoteRequestId) {
@@ -902,10 +939,46 @@ void ContentManager::updateRemoteLibrary(const QString& content, quint64 request
                 mp_remoteLibrary = remoteLibrary;
             }
 
+            m_remoteRequestFailed = false;
+            setRemoteRequestPending(false);
             emit(this->booksChanged());
-            emit(this->pendingRequest(false));
         });
     });
+}
+
+void ContentManager::handleRemoteRequestFailed(const QString& error,
+                                                quint64 requestId)
+{
+    {
+        QMutexLocker locker(&remoteLibraryLocker);
+        if (requestId != m_latestRemoteRequestId) {
+            return;
+        }
+    }
+
+    m_remoteRequestFailed = true;
+    setRemoteRequestPending(false);
+    emit this->error(gt("error-title"), error);
+}
+
+quint64 ContentManager::invalidateRemoteRequest()
+{
+    quint64 requestId;
+    {
+        QMutexLocker locker(&remoteLibraryLocker);
+        requestId = ++m_latestRemoteRequestId;
+    }
+    m_remoteLibraryManager.invalidateRequest(requestId);
+    return requestId;
+}
+
+void ContentManager::setRemoteRequestPending(bool pending)
+{
+    if (m_remoteRequestPending == pending) {
+        return;
+    }
+    m_remoteRequestPending = pending;
+    emit pendingRequest(pending);
 }
 
 void ContentManager::updateLanguages(const QString& content) {
@@ -935,11 +1008,22 @@ void ContentManager::setSearch(const QString &search)
     if (m_searchQuery == search)
         return;
     m_searchQuery = search;
+    m_searchDebouncer.setSearch(search);
+}
+
+void ContentManager::retrySearch()
+{
     if (m_local) {
-        emit(booksChanged());
-    } else {
-        updateLibrary();
+        return;
     }
+    if (m_searchDebouncer.isActive()) {
+        m_searchDebouncer.flush();
+        return;
+    }
+    if (m_remoteRequestPending || !m_remoteRequestFailed) {
+        return;
+    }
+    updateLibrary();
 }
 
 QStringList ContentManager::getBookIds()

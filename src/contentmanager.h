@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QThreadPool>
+#include "catalogsearchdebouncer.h"
 #include "library.h"
 #include "contentmanagerview.h"
 #include "opdsrequestmanager.h"
@@ -96,10 +97,12 @@ public slots:
     void downloadBook(const QString& id);
     void updateLibrary();
     void setSearch(const QString& search);
+    void retrySearch();
     void setSortBy(const QString& sortBy, const bool sortOrderAsc);
     // eraseBook() asks for confirmation (reallyEraseBook() doesn't)
     void eraseBook(const QString& id);
     void updateRemoteLibrary(const QString& content, quint64 requestId);
+    void handleRemoteRequestFailed(const QString& error, quint64 requestId);
     void updateLanguages(const QString& content);
     void updateCategories(const QString& content);
     void pauseBook(const QString& id, QModelIndex index);
@@ -158,6 +161,8 @@ private: // functions
     void eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash);
     bool eraseDownloadFilesFromComputer(const std::string& bookPath);
     void updateModel();
+    quint64 invalidateRemoteRequest();
+    void setRemoteRequestPending(bool pending);
     void setCategories();
     void setLanguages();
     QStringSet getLibraryZims(QString dirPath) const;
@@ -191,6 +196,7 @@ private: // data
     Library* mp_library;
     kiwix::LibraryPtr mp_remoteLibrary;
     OpdsRequestManager m_remoteLibraryManager;
+    CatalogSearchDebouncer m_searchDebouncer;
     ContentManagerView* mp_view;
     bool m_local = true;
     QString m_currentLanguage;
@@ -205,6 +211,8 @@ private: // data
     ContentManagerModel *managerModel;
     QMutex remoteLibraryLocker;
     quint64 m_latestRemoteRequestId = 0;
+    bool m_remoteRequestPending = false;
+    bool m_remoteRequestFailed = false;
 
     QFileSystemWatcher m_watcher;
 
