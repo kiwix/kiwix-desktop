@@ -198,8 +198,39 @@ void KiwixApp::openZimFile(const QString &zimfile)
             importDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
             if (importDir.isEmpty()) { importDir = QDir::currentPath(); }
         }
-        _zimfile = QFileDialog::getOpenFileName(getMainWindow(), gt("open-zim"), importDir, "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)");
 
+#ifdef Q_OS_LINUX
+        //  Check if user has a KDE desktop environment
+        if(qgetenv("XDG_CURRENT_DESKTOP") == "KDE")
+        {
+            //  Pick from local filesystem AND remote:/ network shares 
+            //  Note: other desktop environments already do this because they link remotes in the fs table by default
+            QUrl location = QFileDialog::getOpenFileUrl(
+                getMainWindow(), 
+                gt("open-zim"), 
+                QUrl::fromLocalFile(importDir), 
+                "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)", 
+                nullptr,
+                QFileDialog::ReadOnly,
+                QStringList{"file", "smb", "remote"}
+            );
+            if(location.isEmpty()) return;
+            
+            //  Check whether file is served from local network device over smb://
+            if(location.scheme() == "smb")
+            {
+                showMessage(gt("no-samba-linux-kde"), gt("zim-open-fail-title"), QMessageBox::Warning);
+                return;
+            }
+            else if(location.isLocalFile())
+                _zimfile = location.toLocalFile();
+        }
+        else
+            _zimfile = QFileDialog::getOpenFileName(getMainWindow(), gt("open-zim"), importDir, "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)");
+#else
+        _zimfile = QFileDialog::getOpenFileName(getMainWindow(), gt("open-zim"), importDir, "ZIM Files (*.zim);;Split ZIM Files (*.zimaa)");
+#endif
+        
         if (_zimfile.isEmpty()) { return; }
         _zimfile = QDir::toNativeSeparators(_zimfile);
         QFileInfo fileInfo(_zimfile);
