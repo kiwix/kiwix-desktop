@@ -77,7 +77,7 @@
           <cursorShape>PointingHandCursor</cursorShape>
          </property>
          <property name="text">
-          <string>All Files</string>
+          <string>Explore</string>
          </property>
          <attribute name="buttonGroup">
           <string notr="true">buttonGroup</string>
@@ -102,7 +102,7 @@
           <cursorShape>PointingHandCursor</cursorShape>
          </property>
          <property name="text">
-          <string>Local Files</string>
+          <string>Library</string>
          </property>
          <property name="checked">
           <bool>true</bool>

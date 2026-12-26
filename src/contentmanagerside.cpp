@@ -35,8 +35,8 @@ ContentManagerSide::ContentManagerSide(QWidget *parent) :
             this, [=](bool checked) { mp_ui->localFileButton->setStyleSheet(
                     checked ?"*{font-weight: bold}" : "");});
 
-    mp_ui->allFileButton->setText(gt("online-files"));
-    mp_ui->localFileButton ->setText(gt("local-files"));
+    mp_ui->allFileButton->setText(gt("explore"));
+    mp_ui->localFileButton->setText(gt("library"));
 
     mp_categories = mp_ui->categories;
     mp_categories->setType("category");
