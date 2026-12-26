@@ -41,6 +41,9 @@ const char ACTIVATION_TOKEN_ENV_VAR[] = "XDG_ACTIVATION_TOKEN";
 // starting with it guarantees that a path is never mistaken for a token.
 const QString ACTIVATION_TOKEN_MESSAGE_PREFIX = QStringLiteral("\0xdg-activation-token:");
 
+// For the same reason it separates a file path from the article to open.
+const QChar ARTICLE_SEPARATOR(QChar::Null);
+
 } // unnamed namespace
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -132,7 +135,8 @@ void KiwixApp::init()
         if (message.startsWith(ACTIVATION_TOKEN_MESSAGE_PREFIX)) {
             useActivationToken(message.mid(ACTIVATION_TOKEN_MESSAGE_PREFIX.size()));
         } else if (!message.isEmpty()) {
-            this->openZimFile(message);
+            this->openZimFile(message.section(ARTICLE_SEPARATOR, 0, 0),
+                              message.section(ARTICLE_SEPARATOR, 1));
         }
     });
 
@@ -144,7 +148,7 @@ void KiwixApp::init()
    may do so, therefore pass that permission on to the running instance, whose
    window is activated whenever it receives a message.
 */
-void KiwixApp::openInRunningInstance(const QStringList& zimFiles)
+void KiwixApp::openInRunningInstance(const QStringList& zimFiles, const QString& article)
 {
     if (zimFiles.isEmpty())
         return;
@@ -154,7 +158,7 @@ void KiwixApp::openInRunningInstance(const QStringList& zimFiles)
         sendMessage(ACTIVATION_TOKEN_MESSAGE_PREFIX + token);
 
     for (const auto& zimFile : zimFiles)
-        sendMessage(zimFile);
+        sendMessage(article.isEmpty() ? zimFile : zimFile + ARTICLE_SEPARATOR + article);
 }
 
 void KiwixApp::useActivationToken(const QString& token)
@@ -229,7 +233,7 @@ QString gt(const QString &key) {
     return KiwixApp::instance()->getText(key);
 }
 
-void KiwixApp::openZimFile(const QString &zimfile)
+void KiwixApp::openZimFile(const QString &zimfile, const QString &article)
 {
     QString _zimfile;
     if (zimfile.isEmpty()) {
@@ -255,7 +259,10 @@ void KiwixApp::openZimFile(const QString &zimfile)
         showMessage(text, gt("zim-open-fail-title"), QMessageBox::Warning);
         return;
     }
-    openUrl(QUrl("zim://"+zimId+".zim/"));
+    QUrl url("zim://"+zimId+".zim/");
+    // DecodedMode: '?', '#' and '%' are part of the path of an article.
+    url.setPath("/"+article, QUrl::DecodedMode);
+    openUrl(url);
 }
 
 void KiwixApp::printPage()

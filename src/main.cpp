@@ -157,6 +157,9 @@ int main(int argc, char *argv[])
     parser.setApplicationDescription(QStringLiteral("The Kiwix Desktop is a viewer/manager of ZIM files for GNU/Linux and Microsoft Windows OSes."));
     parser.addHelpOption();
     parser.addPositionalArgument("zimfile", "The zim file");
+    const QCommandLineOption articleOption("article",
+        "Open this article of the ZIM file instead of its main page.", "path");
+    parser.addOption(articleOption);
 
     // Set version string
     std::ostringstream versions;
@@ -165,24 +168,29 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
 
     parser.process(a);
+    auto positionalArguments = parser.positionalArguments();
+    const QString article = parser.value(articleOption);
+    if (parser.isSet(articleOption) && (article.isEmpty() || positionalArguments.size() != 1)) {
+        std::cerr << "--article needs a path and exactly one zimfile." << std::endl;
+        parser.showHelp(1);
+    }
 #ifdef Q_OS_WIN
     if (parentConsoleAttached) {
         // The parent console was only needed for --help/--version/parse errors,
-        // which exit inside process(). Detach so closing the terminal or pressing
+        // which have exited by now. Detach so closing the terminal or pressing
         // Ctrl+C does not kill the GUI app and Qt logs do not pollute the prompt.
         // Note: Qt 6 decides its logging target once on first log, so subsequent
         // log lines may be discarded rather than routed to OutputDebugString.
         detachParentConsole(stdoutRedirected, stderrRedirected);
     }
 #endif
-    auto positionalArguments = parser.positionalArguments();
     if (a.isRunning()) {
 #ifdef Q_OS_WIN
         // Only the application just started by the user (i.e. this one) can
         // let the running instance bring its window to the foreground.
         AllowSetForegroundWindow(ASFW_ANY);
 #endif
-        a.openInRunningInstance(positionalArguments);
+        a.openInRunningInstance(positionalArguments, article);
         return 0;
     }
     a.init();
@@ -198,7 +206,7 @@ int main(int argc, char *argv[])
     a.setupDirectoryMonitoring();
 
     for (QString zimfile : positionalArguments) {
-        a.openZimFile(zimfile);
+        a.openZimFile(zimfile, article);
     }
     return a.exec();
 }

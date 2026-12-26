@@ -114,7 +114,7 @@ public:
     double getSavedTtsSpeed(const QString& langName) const;
     QString getPrevSaveDir() const;
     void restoreTabs();
-    void openInRunningInstance(const QStringList& zimFiles);
+    void openInRunningInstance(const QStringList& zimFiles, const QString& article="");
     void setupDirectoryMonitoring();
 
     /**
@@ -129,7 +129,7 @@ public:
 
 public slots:
     void newTab();
-    void openZimFile(const QString& zimfile="");
+    void openZimFile(const QString& zimfile="", const QString& article="");
     void openUrl(const QString& url, bool newTab=true);
     void openUrl(const QUrl& url, bool newTab=true);
     void printPage();
