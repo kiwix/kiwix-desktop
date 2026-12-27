@@ -25,12 +25,14 @@ public:
 
 public slots:
     void showLoader(bool show);
+    void showError(const QString& text);
     void onClicked(QModelIndex index);
     void onExpanded(QModelIndex index);
     void updateSizeHint();
 
 signals:
     void sizeHintChanged(const QModelIndex& index);
+    void retryRequested();
 
 protected:
     void initializeGL() override;

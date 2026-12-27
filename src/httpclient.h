@@ -14,7 +14,7 @@ class HttpClient : public QObject
 public:
     explicit HttpClient(QObject *parent = nullptr);
 
-    QNetworkReply* get(const QUrl &url, int timeoutMs = 3000);
+    QNetworkReply* get(const QUrl &url, int timeoutMs = 30000);
 
 private:
     QNetworkAccessManager m_networkManager;

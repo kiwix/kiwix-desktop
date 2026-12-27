@@ -87,31 +87,32 @@ bool OpdsRequestManager::readCatalogFeed(const QString& content,
     return true;
 }
 
-void OpdsRequestManager::invalidateRequest(quint64 requestId)
+void OpdsRequestManager::invalidateRequest(int updateId)
 {
-    m_currentRequestId = requestId;
-    auto reply = m_entriesReply;
-    m_entriesReply = nullptr;
+    m_currentUpdateId = updateId;
+    // abort() synchronously triggers receiveContent()
+    const auto reply = mp_contentReply;
+    mp_contentReply = nullptr;
     if (reply) {
         reply->abort();
     }
 }
 
-void OpdsRequestManager::doUpdate(const QString& currentLanguage,
+void OpdsRequestManager::doUpdate(int updateId,
+                                  const QString& currentLanguage,
                                   const QString& categoryFilter,
                                   const QString& search,
-                                  const QStringList& contentTypeFilters,
-                                  quint64 requestId)
+                                  const QStringList& contentTypeFilters)
 {
-    invalidateRequest(requestId);
+    invalidateRequest(updateId);
 
     const auto query = buildEntriesQuery(
         currentLanguage, categoryFilter, search, contentTypeFilters);
     auto mp_reply = opdsResponseFromPath("/catalog/v3/entries", query);
-    m_entriesReply = mp_reply;
     connect(mp_reply, &QNetworkReply::finished, this, [=]() {
-        receiveContent(mp_reply, requestId);
+        receiveContent(updateId, mp_reply);
     });
+    mp_contentReply = mp_reply;
 }
 
 QNetworkReply* OpdsRequestManager::opdsResponseFromPath(const QString &path, const QUrlQuery &query)
@@ -149,6 +150,17 @@ QString replyContent(QNetworkReply *mp_reply)
     return content;
 }
 
+// Technical description of the failure, intended for the log
+QString getErrorDetails(const QNetworkReply& reply)
+{
+    const auto httpStatus = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute);
+    return QString("%1 (error code: %2, HTTP status: %3, URL: %4)")
+               .arg(reply.errorString(),
+                    QString::number(reply.error()),
+                    httpStatus.isValid() ? httpStatus.toString() : "none",
+                    reply.url().toString(QUrl::FullyEncoded));
+}
+
 void OpdsRequestManager::receiveLanguages(QNetworkReply *mp_reply)
 {
     emit(languagesReceived(replyContent(mp_reply)));
@@ -159,21 +171,21 @@ void OpdsRequestManager::receiveCategories(QNetworkReply *mp_reply)
     emit(categoriesReceived(replyContent(mp_reply)));
 }
 
-void OpdsRequestManager::receiveContent(QNetworkReply *mp_reply, quint64 requestId)
+void OpdsRequestManager::receiveContent(int updateId, QNetworkReply *mp_reply)
 {
-    if (requestId != m_currentRequestId) {
+    if (updateId != m_currentUpdateId) {
+        // Results of superseded updates (including aborted ones) are ignored
         mp_reply->deleteLater();
         return;
     }
 
-    m_entriesReply = nullptr;
+    mp_contentReply = nullptr;
     if (mp_reply->error() != QNetworkReply::NoError) {
-        const auto error = mp_reply->errorString();
+        const auto details = getErrorDetails(*mp_reply);
         mp_reply->deleteLater();
-        emit(requestFailed(error, requestId));
+        emit(requestFailed(updateId, details));
         return;
     }
-
-    emit(requestReceived(replyContent(mp_reply), requestId));
+    emit(requestReceived(updateId, replyContent(mp_reply)));
 }
 

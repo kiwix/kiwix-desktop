@@ -2,7 +2,6 @@
 #define CONTENTMANAGER_H
 
 #include <QObject>
-#include <QPointer>
 #include <QThreadPool>
 #include "catalogsearchdebouncer.h"
 #include "library.h"
@@ -12,8 +11,6 @@
 #include "contentmanagermodel.h"
 #include "downloadmanagement.h"
 #include "minidownloader.h"
-
-class KiwixMessageBox;
 
 class ContentManager : public DownloadManager
 {
@@ -104,8 +101,7 @@ public slots:
     void setSortBy(const QString& sortBy, const bool sortOrderAsc);
     // eraseBook() asks for confirmation (reallyEraseBook() doesn't)
     void eraseBook(const QString& id);
-    void updateRemoteLibrary(const QString& content, quint64 requestId);
-    void handleRemoteRequestFailed(const QString& error, quint64 requestId);
+    void updateRemoteLibrary(int updateId, const QString& content);
     void updateLanguages(const QString& content);
     void updateCategories(const QString& content);
     void pauseBook(const QString& id, QModelIndex index);
@@ -158,15 +154,18 @@ private: // types
     typedef QMap<QString, MonitoredZimFileInfo> ZimFileName2InfoMap;
 
 private: // functions
+    QStringList getBooksVisibleInLocalLibrary(kiwix::Filter filter) const;
     QStringList getBookIds();
     // reallyEraseBook() doesn't ask for confirmation (unlike eraseBook())
     void reallyEraseBook(const QString& id, bool moveToTrash);
     void eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash);
     void updateModel();
-    quint64 invalidateRemoteRequest();
+    void invalidateRemoteRequest();
     void setRemoteRequestPending(bool pending);
     void setCategories();
     void setLanguages();
+    void handleRemoteLibraryError(const QString& errorDetails);
+    void setRemoteLibrary(kiwix::LibraryPtr library);
     QStringSet getLibraryZims(QString dirPath) const;
     void resetKnownZims(QStringSet dirList);
     void asyncUpdateLibraryFromDir(QString dir);
@@ -200,6 +199,9 @@ private: // data
     kiwix::LibraryPtr mp_remoteLibrary;
     OpdsRequestManager m_remoteLibraryManager;
     CatalogSearchDebouncer m_searchDebouncer;
+    int m_remoteLibraryUpdateId = 0; // id of the latest remote library update
+    bool m_remoteRequestPending = false;
+    bool m_remoteRequestFailed = false;
     ContentManagerView* mp_view;
     bool m_local = true;
     QString m_currentLanguage;
@@ -212,11 +214,6 @@ private: // data
     QStringList m_categories;
 
     ContentManagerModel *managerModel;
-    QMutex remoteLibraryLocker;
-    quint64 m_latestRemoteRequestId = 0;
-    bool m_remoteRequestPending = false;
-    bool m_remoteRequestFailed = false;
-    QPointer<KiwixMessageBox> m_remoteErrorBox;
 
     QFileSystemWatcher m_watcher;
 

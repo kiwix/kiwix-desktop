@@ -17,12 +17,16 @@ public:
     ~OpdsRequestManager() {}
 
 public:
-    void doUpdate(const QString& currentLanguage,
+    // Cancels the update in progress (if any) and starts a new one.
+    // updateId is passed back via requestReceived() or requestFailed()
+    void doUpdate(int updateId,
+                  const QString& currentLanguage,
                   const QString& categoryFilter,
                   const QString& search,
-                  const QStringList& contentTypeFilters,
-                  quint64 requestId);
-    void invalidateRequest(quint64 requestId);
+                  const QStringList& contentTypeFilters);
+    // Cancels the update in progress (if any). Only the result of
+    // the update with the specified id will be reported from now on.
+    void invalidateRequest(int updateId);
     static QUrlQuery buildEntriesQuery(const QString& currentLanguage,
                                        const QString& categoryFilter,
                                        const QString& search,
@@ -43,17 +47,17 @@ protected:
 
 private:
     HttpClient* mp_httpClient;
-    QPointer<QNetworkReply> m_entriesReply;
-    quint64 m_currentRequestId = 0;
+    QPointer<QNetworkReply> mp_contentReply; // reply to the latest doUpdate()
+    int m_currentUpdateId = 0;
 
 signals:
-    void requestReceived(const QString&, quint64 requestId);
-    void requestFailed(const QString& error, quint64 requestId);
+    void requestReceived(int updateId, const QString& content);
+    void requestFailed(int updateId, const QString& errorDetails);
     void languagesReceived(const QString&);
     void categoriesReceived(const QString&);
 
 public slots:
-    void receiveContent(QNetworkReply*, quint64 requestId);
+    void receiveContent(int updateId, QNetworkReply*);
     void receiveLanguages(QNetworkReply*);
     void receiveCategories(QNetworkReply*);
 

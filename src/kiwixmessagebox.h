@@ -39,7 +39,7 @@ private:
 };
 
 
-KiwixMessageBox* showInfoBox(QString title, QString text, QWidget *parent = nullptr);
+void showInfoBox(QString title, QString text, QWidget *parent = nullptr);
 KiwixMessageBox::Result showKiwixMessageBox(QString title, QString text, QWidget *parent, QString leftTitle, QString rightTitle);
 
 template<class YesAction>
@@ -72,9 +72,9 @@ private:
     QString m_details;
 };
 
-inline KiwixMessageBox* showErrorBox(const KiwixAppError& err, QWidget *parent = nullptr)
+inline void showErrorBox(const KiwixAppError& err, QWidget *parent = nullptr)
 {
-    return showInfoBox(err.summary(), err.details(), parent);
+    showInfoBox(err.summary(), err.details(), parent);
 }
 
 #endif // KIWIXMESSAGEBOX_H
