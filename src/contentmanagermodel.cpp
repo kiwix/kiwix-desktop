@@ -2,6 +2,8 @@
 #include "node.h"
 #include "rownode.h"
 #include "descriptionnode.h"
+#include <QLocale>
+#include <QDateTime>
 #include <zim/error.h>
 #include <zim/item.h>
 #include "kiwixapp.h"
@@ -189,9 +191,24 @@ std::shared_ptr<RowNode> ContentManagerModel::createNode(BookInfo bookItem) cons
     QString id = bookItem["id"].toString();
     const QVariant bookIcon = getThumbnail(bookItem["favicon"]);
     std::weak_ptr<RowNode> weakRoot = rootNode;
+
+    // The date delivered by the ZIM feed is raw (e.g. ISO 8601); localize it
+    // for display so it matches the user's locale (e.g. dd-MM-yyyy in France).
+    QString dateStr = bookItem["date"].toString();
+    QDateTime dateTime = QDateTime::fromString(dateStr, Qt::ISODate);
+    if (!dateTime.isValid())
+        dateTime = QDateTime::fromString(dateStr, Qt::ISODateWithMs);
+    if (!dateTime.isValid())
+        dateTime = QDateTime::fromString(dateStr, "yyyyMMdd");
+    if (!dateTime.isValid())
+        dateTime = QDateTime::fromString(dateStr, "yyyy-MM-dd");
+    QString dateDisplay = dateTime.isValid()
+        ? QLocale::system().toString(dateTime.date(), QLocale::ShortFormat)
+        : dateStr;
+
     auto rowNodePtr = std::shared_ptr<RowNode>(new
                                     RowNode({bookIcon, bookItem["title"],
-                                   bookItem["date"],
+                                   dateDisplay,
                                    beautifyBytesValue(bookItem["size"].toDouble()),
                                    bookItem["tags"]
                                    }, id, weakRoot));
