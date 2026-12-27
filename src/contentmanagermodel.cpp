@@ -2,6 +2,7 @@
 #include "node.h"
 #include "rownode.h"
 #include "descriptionnode.h"
+#include <QDate>
 #include <zim/error.h>
 #include <zim/item.h>
 #include "kiwixapp.h"
@@ -27,6 +28,13 @@ int ContentManagerModel::columnCount(const QModelIndex &parent) const
 
 namespace
 {
+
+QVariant bookDateForDisplay(const QVariant& value)
+{
+    // The item delegate formats QDate using the view's locale.
+    const QDate date = value.toDate();
+    return date.isValid() ? QVariant(date) : value;
+}
 
 QIcon makeIcon(const QByteArray& iconData)
 {
@@ -191,7 +199,7 @@ std::shared_ptr<RowNode> ContentManagerModel::createNode(BookInfo bookItem) cons
     std::weak_ptr<RowNode> weakRoot = rootNode;
     auto rowNodePtr = std::shared_ptr<RowNode>(new
                                     RowNode({bookIcon, bookItem["title"],
-                                   bookItem["date"],
+                                   bookDateForDisplay(bookItem["date"]),
                                    beautifyBytesValue(bookItem["size"].toDouble()),
                                    bookItem["tags"]
                                    }, id, weakRoot));
