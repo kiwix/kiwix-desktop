@@ -6,23 +6,49 @@
 #include <kiwix/library.h>
 #include <kiwix/manager.h>
 
+class HttpClient;
+
 class OpdsRequestManager : public QObject
 {
     Q_OBJECT
 
 public:
-    OpdsRequestManager();
+    explicit OpdsRequestManager(HttpClient* httpClient);
     ~OpdsRequestManager() {}
 
 public:
+    // Cancels the update in progress (if any) and starts a new one.
     // updateId is passed back via requestReceived() or requestFailed()
-    void doUpdate(int updateId, const QString& currentLanguage, const QString& categoryFilter);
+    void doUpdate(int updateId,
+                  const QString& currentLanguage,
+                  const QString& categoryFilter,
+                  const QString& search,
+                  const QStringList& contentTypeFilters);
+    // Cancels the update in progress (if any). Only the result of
+    // the update with the specified id will be reported from now on.
+    void invalidateRequest(int updateId);
+    static QUrlQuery buildEntriesQuery(const QString& currentLanguage,
+                                       const QString& categoryFilter,
+                                       const QString& search,
+                                       const QStringList& contentTypeFilters);
+    static QUrl buildCatalogUrl(const QString& host,
+                                int port,
+                                const QString& path,
+                                const QUrlQuery& query);
+    static bool readCatalogFeed(const QString& content,
+                                const QString& contentOriginUri,
+                                kiwix::LibraryPtr& library);
     void getLanguagesFromOpds();
     void getCategoriesFromOpds();
 
+protected:
+    virtual QNetworkReply* opdsResponseFromPath(
+        const QString &path, const QUrlQuery &query = QUrlQuery());
+
 private:
+    HttpClient* mp_httpClient;
     QPointer<QNetworkReply> mp_contentReply; // reply to the latest doUpdate()
-    QNetworkReply* opdsResponseFromPath(const QString &path, const QUrlQuery &query = QUrlQuery());
+    int m_currentUpdateId = 0;
 
 signals:
     void requestReceived(int updateId, const QString& content);

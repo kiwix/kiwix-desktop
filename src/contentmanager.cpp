@@ -1,6 +1,7 @@
 #include "contentmanager.h"
 
 #include "kiwixapp.h"
+#include "contentmanagerfilter.h"
 #include <kiwix/manager.h>
 #include <kiwix/tools.h>
 
@@ -24,6 +25,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include "contentmanagerheader.h"
 #include <QDesktopServices>
+#include <exception>
 
 #ifndef QT_NO_DEBUG
 #define DBGOUT(X) qDebug().nospace() << "DBG: " << X
@@ -88,7 +90,7 @@ ContentManager::ContentManager(Library* library)
     : DownloadManager(library),
       mp_library(library),
       mp_remoteLibrary(kiwix::Library::create()),
-      m_remoteLibraryManager()
+      m_remoteLibraryManager(KiwixApp::instance()->getHttpClient())
 {
     // mp_view will be passed to the tab who will take ownership,
     // so, we don't need to delete it.
@@ -121,6 +123,20 @@ ContentManager::ContentManager(Library* library)
     setCurrentContentTypeFilter(getSettingsManager()->getContentType());
     connect(mp_library, &Library::booksChanged, this, [=]() {emit(this->booksChanged());});
     connect(this, &ContentManager::filterParamsChanged, this, &ContentManager::updateLibrary);
+    connect(&m_searchDebouncer, &CatalogSearchDebouncer::localSearchReady,
+            this, [this](const QString&) { emit booksChanged(); });
+    connect(&m_searchDebouncer, &CatalogSearchDebouncer::onlineSearchChanged,
+            this, [this](const QString&) {
+        m_remoteRequestFailed = false;
+        invalidateRemoteRequest();
+        setRemoteRequestPending(true);
+    });
+    connect(&m_searchDebouncer, &CatalogSearchDebouncer::onlineSearchReady,
+            this, [this](const QString&) {
+        if (!m_local) {
+            updateLibrary();
+        }
+    });
     connect(this, &ContentManager::booksChanged, this, [=]() {
         updateModel();
         setCategories();
@@ -277,6 +293,7 @@ void ContentManager::setLocal(bool local) {
         return;
     }
     m_local = local;
+    m_searchDebouncer.setLocal(local);
     emit(filterParamsChanged());
     setCategories();
     setLanguages();
@@ -826,24 +843,51 @@ void ContentManager::setCurrentContentTypeFilter(FilterList contentTypeFiltersPa
     for (auto &ctfPair : contentTypeFiltersPairList) {
         contentTypeFilters.append(ctfPair.second);
     }
+    auto sortedContentTypeFilters = contentTypeFilters;
+    auto sortedCurrentContentTypeFilters = m_contentTypeFilters;
+    sortedContentTypeFilters.sort();
+    sortedCurrentContentTypeFilters.sort();
+    if (sortedCurrentContentTypeFilters == sortedContentTypeFilters)
+        return;
     m_contentTypeFilters = contentTypeFilters;
     getSettingsManager()->setContentType(contentTypeFiltersPairList);
     emit(filterParamsChanged());
 }
 
 void ContentManager::updateLibrary() {
+    m_searchDebouncer.cancel();
     if (m_local) {
-        emit(pendingRequest(false));
+        invalidateRemoteRequest();
+        m_remoteRequestFailed = false;
+        setRemoteRequestPending(false);
         emit(booksChanged());
         return;
     }
-    ++m_remoteLibraryUpdateId;
+
+    m_remoteRequestFailed = false;
+    setRemoteRequestPending(true);
+    invalidateRemoteRequest();
     try {
-        emit(pendingRequest(true));
-        m_remoteLibraryManager.doUpdate(m_remoteLibraryUpdateId, m_currentLanguage, m_categoryFilter);
+        m_remoteLibraryManager.doUpdate(m_remoteLibraryUpdateId,
+                                        m_currentLanguage, m_categoryFilter,
+                                        m_searchQuery, m_contentTypeFilters);
     } catch (const std::runtime_error& e) {
         handleRemoteLibraryError(e.what());
     }
+}
+
+void ContentManager::invalidateRemoteRequest()
+{
+    ++m_remoteLibraryUpdateId;
+    m_remoteLibraryManager.invalidateRequest(m_remoteLibraryUpdateId);
+}
+
+void ContentManager::setRemoteRequestPending(bool pending)
+{
+    m_remoteRequestPending = pending;
+    // Must be emitted even if the value didn't change, since
+    // the view may be showing an error instead of the books
+    emit(pendingRequest(pending));
 }
 
 namespace
@@ -865,9 +909,13 @@ void ContentManager::updateRemoteLibrary(int updateId, const QString& content) {
     }
 
     (void) QtConcurrent::run([=]() {
-        const auto library = kiwix::Library::create();
-        kiwix::Manager manager(library);
-        const bool isValid = manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
+        auto library = kiwix::Library::create();
+        bool isValid = false;
+        try {
+            isValid = OpdsRequestManager::readCatalogFeed(content, getRemoteLibraryUrl(), library);
+        } catch (const std::exception& e) {
+            qWarning() << "Failed to parse the online catalog:" << e.what();
+        }
 
         // This is a worker thread, so let the main thread handle the result
         QMetaObject::invokeMethod(this, [=]() {
@@ -876,7 +924,8 @@ void ContentManager::updateRemoteLibrary(int updateId, const QString& content) {
                 return;
             }
             // An invalid catalog must not leave the previous library in use
-            setRemoteLibrary(isValid ? library : kiwix::Library::create());
+            // (library is empty in that case)
+            setRemoteLibrary(library);
             if ( !isValid ) {
                 handleRemoteLibraryError(describeInvalidCatalog(content, getRemoteLibraryUrl()));
             }
@@ -888,12 +937,14 @@ void ContentManager::setRemoteLibrary(kiwix::LibraryPtr library)
 {
     mp_remoteLibrary = library;
     emit(booksChanged());
-    emit(pendingRequest(false));
+    setRemoteRequestPending(false);
 }
 
 void ContentManager::handleRemoteLibraryError(const QString& errorDetails)
 {
     qWarning() << "Failed to load the online catalog:" << errorDetails;
+    m_remoteRequestPending = false;
+    m_remoteRequestFailed = true;
     // The user may have switched to the local files in the meantime
     if ( !m_local ) {
         mp_view->showError(gt("catalog-error-text"));
@@ -924,8 +975,25 @@ void ContentManager::updateCategories(const QString& content) {;
 
 void ContentManager::setSearch(const QString &search)
 {
+    if (m_searchQuery == search)
+        return;
     m_searchQuery = search;
-    emit(booksChanged());
+    m_searchDebouncer.setSearch(search);
+}
+
+void ContentManager::retrySearch()
+{
+    if (m_local) {
+        return;
+    }
+    if (m_searchDebouncer.isActive()) {
+        m_searchDebouncer.flush();
+        return;
+    }
+    if (m_remoteRequestPending || !m_remoteRequestFailed) {
+        return;
+    }
+    updateLibrary();
 }
 
 QStringList ContentManager::getBooksVisibleInLocalLibrary(kiwix::Filter filter) const
@@ -945,24 +1013,13 @@ QStringList ContentManager::getBooksVisibleInLocalLibrary(kiwix::Filter filter) 
 
 QStringList ContentManager::getBookIds()
 {
-    kiwix::Filter filter;
-    std::vector<std::string> acceptTags, rejectTags;
-
-    for (auto &contentTypeFilter : m_contentTypeFilters) {
-        acceptTags.push_back(contentTypeFilter.toStdString());
-    }
-
-    filter.acceptTags(acceptTags);
-    filter.rejectTags(rejectTags);
-    filter.query(m_searchQuery.toStdString());
-    if (m_currentLanguage != "")
-        filter.lang(m_currentLanguage.toStdString());
-    if (m_categoryFilter != "")
-        filter.category(m_categoryFilter.toStdString());
-
     if (m_local) {
-        return getBooksVisibleInLocalLibrary(filter);
+        return getBooksVisibleInLocalLibrary(
+            ContentManagerFilters::makeLocalBookFilter(
+                m_contentTypeFilters, m_searchQuery, m_currentLanguage,
+                m_categoryFilter));
     } else {
+        kiwix::Filter filter;
         filter.remote(true);
         auto bookIds = mp_remoteLibrary->filter(filter);
         mp_remoteLibrary->sort(bookIds, m_sortBy, m_sortOrderAsc);

@@ -57,6 +57,9 @@ ContentManagerSide::ContentManagerSide(QWidget *parent) :
     connect(searcher, &QLineEdit::textChanged, [searcher](){
         KiwixApp::instance()->getContentManager()->setSearch(searcher->text());
     });
+    connect(searcher, &QLineEdit::returnPressed, this, []() {
+        KiwixApp::instance()->getContentManager()->retrySearch();
+    });
 
     FilterList contentTypeList = {
       {gt("pictures"), "_pictures:yes"},

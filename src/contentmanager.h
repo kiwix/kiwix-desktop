@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QThreadPool>
+#include "catalogsearchdebouncer.h"
 #include "library.h"
 #include "contentmanagerview.h"
 #include "opdsrequestmanager.h"
@@ -96,6 +97,7 @@ public slots:
     void downloadBook(const QString& id);
     void updateLibrary();
     void setSearch(const QString& search);
+    void retrySearch();
     void setSortBy(const QString& sortBy, const bool sortOrderAsc);
     // eraseBook() asks for confirmation (reallyEraseBook() doesn't)
     void eraseBook(const QString& id);
@@ -158,6 +160,8 @@ private: // functions
     void reallyEraseBook(const QString& id, bool moveToTrash);
     void eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash);
     void updateModel();
+    void invalidateRemoteRequest();
+    void setRemoteRequestPending(bool pending);
     void setCategories();
     void setLanguages();
     void handleRemoteLibraryError(const QString& errorDetails);
@@ -194,7 +198,10 @@ private: // data
     Library* mp_library;
     kiwix::LibraryPtr mp_remoteLibrary;
     OpdsRequestManager m_remoteLibraryManager;
+    CatalogSearchDebouncer m_searchDebouncer;
     int m_remoteLibraryUpdateId = 0; // id of the latest remote library update
+    bool m_remoteRequestPending = false;
+    bool m_remoteRequestFailed = false;
     ContentManagerView* mp_view;
     bool m_local = true;
     QString m_currentLanguage;

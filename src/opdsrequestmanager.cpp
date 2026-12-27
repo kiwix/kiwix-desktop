@@ -1,7 +1,10 @@
 #include "opdsrequestmanager.h"
-#include "kiwixapp.h"
+#include "httpclient.h"
 
-OpdsRequestManager::OpdsRequestManager()
+#include <utility>
+
+OpdsRequestManager::OpdsRequestManager(HttpClient* httpClient)
+    : mp_httpClient(httpClient)
 {
 }
 
@@ -21,32 +24,90 @@ int OpdsRequestManager::getCatalogPort()
          : 443;
 }
 
-void OpdsRequestManager::doUpdate(int updateId, const QString& currentLanguage, const QString& categoryFilter)
+QUrlQuery OpdsRequestManager::buildEntriesQuery(
+        const QString& currentLanguage,
+        const QString& categoryFilter,
+        const QString& search,
+        const QStringList& contentTypeFilters)
 {
-    // The result of the previous update (if any) is no longer needed.
-    // Note that abort() results in requestFailed() with the id of that update.
-    if (mp_contentReply) {
-        mp_contentReply->abort();
-    }
-
     QUrlQuery query;
 
-    // Service worker ZIM files are not (yet) supported
-    QStringList excludeTags("_sw:yes");
-
-    // Add filter by language (if necessary)
-    if (currentLanguage != "") {
+    if (!currentLanguage.isEmpty()) {
         query.addQueryItem("lang", currentLanguage);
     }
 
-    // Request all results (no pagination)
     query.addQueryItem("count", QString::number(-1));
 
-    // Add filter by category (if necessary)
-    if (categoryFilter != "") {
+    if (!categoryFilter.isEmpty()) {
         query.addQueryItem("category", categoryFilter);
     }
 
+    if (!search.isEmpty()) {
+        query.addQueryItem("q", QString::fromLatin1(QUrl::toPercentEncoding(search)));
+    }
+
+    if (!contentTypeFilters.isEmpty()) {
+        query.addQueryItem("tag", contentTypeFilters.join(';'));
+    }
+
+    return query;
+}
+
+QUrl OpdsRequestManager::buildCatalogUrl(const QString& host,
+                                         int port,
+                                         const QString& path,
+                                         const QUrlQuery& query)
+{
+    QUrl url;
+    url.setScheme(port == 443 ? "https" : "http");
+    url.setHost(host);
+    url.setPort(port);
+    url.setPath(path);
+
+    QString encodedQuery = query.query(QUrl::FullyEncoded);
+    // Query decoders commonly treat '+' as a space.
+    encodedQuery.replace("+", "%2B");
+    url.setQuery(encodedQuery, QUrl::StrictMode);
+
+    return url;
+}
+
+bool OpdsRequestManager::readCatalogFeed(const QString& content,
+                                         const QString& contentOriginUri,
+                                         kiwix::LibraryPtr& library)
+{
+    auto parsedLibrary = kiwix::Library::create();
+    kiwix::Manager manager(parsedLibrary);
+    if (!manager.readOpds(content.toStdString(),
+                          contentOriginUri.toStdString())) {
+        return false;
+    }
+
+    library = std::move(parsedLibrary);
+    return true;
+}
+
+void OpdsRequestManager::invalidateRequest(int updateId)
+{
+    m_currentUpdateId = updateId;
+    // abort() synchronously triggers receiveContent()
+    const auto reply = mp_contentReply;
+    mp_contentReply = nullptr;
+    if (reply) {
+        reply->abort();
+    }
+}
+
+void OpdsRequestManager::doUpdate(int updateId,
+                                  const QString& currentLanguage,
+                                  const QString& categoryFilter,
+                                  const QString& search,
+                                  const QStringList& contentTypeFilters)
+{
+    invalidateRequest(updateId);
+
+    const auto query = buildEntriesQuery(
+        currentLanguage, categoryFilter, search, contentTypeFilters);
     auto mp_reply = opdsResponseFromPath("/catalog/v3/entries", query);
     connect(mp_reply, &QNetworkReply::finished, this, [=]() {
         receiveContent(updateId, mp_reply);
@@ -56,15 +117,10 @@ void OpdsRequestManager::doUpdate(int updateId, const QString& currentLanguage, 
 
 QNetworkReply* OpdsRequestManager::opdsResponseFromPath(const QString &path, const QUrlQuery &query)
 {
-    QUrl url;
     const int port = getCatalogPort();
-    url.setScheme(port == 443 ? "https" : "http");
-    url.setHost(getCatalogHost());
-    url.setPort(port);
-    url.setPath(path);
-    url.setQuery(query);
+    const auto url = buildCatalogUrl(getCatalogHost(), port, path, query);
     qInfo() << "Downloading" << url.toString(QUrl::FullyEncoded);
-    return KiwixApp::instance()->getHttpClient()->get(url);
+    return mp_httpClient->get(url);
 }
 
 void OpdsRequestManager::getLanguagesFromOpds()
@@ -117,6 +173,13 @@ void OpdsRequestManager::receiveCategories(QNetworkReply *mp_reply)
 
 void OpdsRequestManager::receiveContent(int updateId, QNetworkReply *mp_reply)
 {
+    if (updateId != m_currentUpdateId) {
+        // Results of superseded updates (including aborted ones) are ignored
+        mp_reply->deleteLater();
+        return;
+    }
+
+    mp_contentReply = nullptr;
     if (mp_reply->error() != QNetworkReply::NoError) {
         const auto details = getErrorDetails(*mp_reply);
         mp_reply->deleteLater();
