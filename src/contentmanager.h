@@ -1,6 +1,7 @@
 #ifndef CONTENTMANAGER_H
 #define CONTENTMANAGER_H
 
+#include <atomic>
 #include <QObject>
 #include <QThreadPool>
 #include "library.h"
@@ -71,7 +72,7 @@ public: // functions
     void setCurrentContentTypeFilter(FilterList contentTypeFilter);
     bool isLocal() const { return m_local; }
     QStringList getCategories() const { return m_categories; }
-    LanguageList getLanguages() const { return m_languages; }
+    LanguageList getLanguages() const;
 
     void setMonitoredDirectories(QStringSet dirList);
 
@@ -203,8 +204,15 @@ private: // data
     QStringList m_contentTypeFilters;
     kiwix::supportedListSortBy m_sortBy = kiwix::UNSORTED;
     bool m_sortOrderAsc = true;
-    LanguageList m_languages;
+    enum class RemoteContentStatus {
+        INVALID,
+        FETCHING,
+        LOADED
+    };
+
     QStringList m_categories;
+    LanguageList m_remoteLanguages;
+    std::atomic<RemoteContentStatus> m_remoteLanguagesStatus{RemoteContentStatus::INVALID};
 
     ContentManagerModel *managerModel;
 
