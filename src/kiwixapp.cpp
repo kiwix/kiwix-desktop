@@ -153,8 +153,11 @@ void KiwixApp::openInRunningInstance(const QStringList& zimFiles)
     if (!token.isEmpty())
         sendMessage(ACTIVATION_TOKEN_MESSAGE_PREFIX + token);
 
-    for (const auto& zimFile : zimFiles)
-        sendMessage(zimFile);
+    // The working directory of the running instance may be a different one.
+    for (const auto& zimFile : zimFiles) {
+        const QString path = QFileInfo(zimFile).absoluteFilePath();
+        sendMessage(QDir::toNativeSeparators(path));
+    }
 }
 
 void KiwixApp::useActivationToken(const QString& token)
