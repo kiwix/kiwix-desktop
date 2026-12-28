@@ -21,7 +21,8 @@ Rules-Requires-Root: no
 Package: kiwix
 Architecture: any
 Depends: ${shlibs:Depends},
- ${misc:Depends}
+ ${misc:Depends},
+ qt6-svg-plugins | libqt6svg6 (<< 6.7.2-5~)
 Description: offline Wikipedia reader
  Kiwix is an offline reader and manager for online content
  like Wikipedia, Project Gutenberg, or TED Talks.
