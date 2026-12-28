@@ -9,20 +9,19 @@
 #include <QVariant>
 #include <QWaitCondition>
 
-#if defined(ENABLE_LIBTORRENT)
 #include <libtorrent/torrent_handle.hpp>
 #include <libtorrent/session.hpp>
-#endif
 
 #include <chrono>
 #include <memory>
 #include <queue>
 
-#include <kiwix/downloader.h>
-
 #include "library.h"
 
 typedef QMap<QString, QVariant> DownloadInfo;
+
+// Returns a human-readable representation of a size in bytes
+QString beautifyBytesValue(double bytes);
 
 template<class T>
 class ThreadSafePriorityQueue
@@ -62,6 +61,7 @@ class DownloadState
 {
 public: // types
     enum Action {
+        CREATE,
         UPDATE,
         START,
         PAUSE,
@@ -70,9 +70,9 @@ public: // types
     };
 
     enum Status {
+        NEWBORN,
         UNKNOWN,
         WAITING,
-        DOWNLOAD_ERROR,
         DOWNLOADING,
         PAUSE_REQUESTED,
         PAUSED,
@@ -82,13 +82,12 @@ public: // types
 
 public: // data
 
-#if defined(ENABLE_LIBTORRENT)
     lt::torrent_handle torrentHandle;
-#endif
     double progress = 0;
     QString completedLength;
 
 public: // functions
+    explicit DownloadState(Status s = NEWBORN) : status(s) {}
     void update(const DownloadInfo& info);
     QString getDownloadSpeed() const;
     Status getStatus() const { return status; }
@@ -105,7 +104,7 @@ public: // functions
     double timeSinceLastUpdate() const;
 
 private: // data
-    Status status = UNKNOWN;
+    Status status;
     QString downloadSpeed;
     std::chrono::steady_clock::time_point lastUpdated;
 };
@@ -155,8 +154,6 @@ public: // functions
     explicit DownloadManager(const Library* lib);
     virtual ~DownloadManager();
 
-    bool downloadingFunctionalityAvailable() const;
-
     void startDownloadUpdaterThread();
 
     DownloadInfo getDownloadInfo(QString bookId) const;
@@ -175,6 +172,8 @@ public: // functions
         return m_downloads.value(bookId);
     }
 
+    static QString getTorrentFilePath(QString bookId);
+
 signals:
     void error(QString errSummary, QString errDetails);
     void downloadUpdated(QString bookId, const DownloadInfo& );
@@ -182,8 +181,7 @@ signals:
     void downloadDisappeared(QString bookId);
 
 protected:
-    // returns the download id
-    std::string startDownload(const kiwix::Book& book, const QString& downloadDirPath);
+    void startDownload(const kiwix::Book& book);
 
 private: // types
     struct Request
@@ -205,20 +203,15 @@ private: // functions
     void resumeDownload(const QString& bookId);
     void updateDownload(QString bookId);
     void cancelDownload(const QString& bookId);
-#if defined(ENABLE_LIBTORRENT)
-    std::string startTorrentDownload(const kiwix::Book& book, const std::string& downloadDirPath);
-#endif
-    std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b, const std::string& downloadId);
+    std::shared_ptr<DownloadState> restoreDownload(const kiwix::Book& b);
+    void requestDownloadUpdates();
 
 private: // data
     const Library* const     mp_library;
-    const std::unique_ptr<kiwix::Downloader> mp_downloader;
     Downloads                m_downloads;
     QThread*                 mp_downloadUpdaterThread = nullptr;
     RequestQueue             m_requestQueue;
-#if defined(ENABLE_LIBTORRENT)
     lt::session              m_libtorrentSession;
-#endif
 };
 
 #endif // DOWNLOADMANAGEMENT_H

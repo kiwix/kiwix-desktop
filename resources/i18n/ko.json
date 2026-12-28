@@ -16,8 +16,6 @@
 	},
 	"name": "한국어",
 	"error-title": "오류",
-	"error-downloader-window-title": "다운로더를 만들 수 없습니다",
-	"error-downloader-launch-message": "다운로더를 시작할 수 없습니다. Kiwix-desktop은 실행되지만 모든 다운로드 기능이 작동하지 않습니다.",
 	"error-launch-server-message": "오류가 발생했습니다!",
 	"error-archive": "아카이브를 가져올 수 없습니다",
 	"error-opening-file": "파일을 여는 중 오류가 발생했습니다.",

@@ -35,7 +35,7 @@ private:
     QString m_confirmTitle;
     QString m_confirmText;
     Ui::kiwixmessagebox *ui;
-    Result m_result;
+    Result m_result = CloseClicked;
 };
 
 

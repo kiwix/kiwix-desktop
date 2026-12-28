@@ -7,8 +7,6 @@
 	},
 	"name": "हिन्दी",
 	"error-title": "त्रुटि",
-	"error-downloader-window-title": "डाउनलोडर बनाने में असमर्थ",
-	"error-downloader-launch-message": "डाउनलोडर लॉन्च करना असंभव है, किविक्स-डेस्कटॉप शुरू हो जाएगा लेकिन सभी डाउनलोड फ़ंक्शन काम नहीं करेंगे!",
 	"error-launch-server-message": "एक त्रुटि आई।",
 	"error-archive": "पुरालेख नहीं मिल सका",
 	"open-zim": "ZIM फ़ाइल खोलें",

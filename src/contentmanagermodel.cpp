@@ -5,13 +5,13 @@
 #include <zim/error.h>
 #include <zim/item.h>
 #include "kiwixapp.h"
-#include <kiwix/tools.h>
 
 ContentManagerModel::ContentManagerModel(ContentManager *contentMgr)
     : QAbstractItemModel(contentMgr)
     , m_contentMgr(*contentMgr)
 {
-    connect(&td, &ThumbnailDownloader::oneThumbnailDownloaded, this, &ContentManagerModel::updateImage);
+    connect(&thumbnailDownloader, &MiniDownloader::downloadCompleted,
+            this, &ContentManagerModel::updateImage);
 }
 
 ContentManagerModel::~ContentManagerModel()
@@ -81,7 +81,7 @@ QVariant ContentManagerModel::data(const QModelIndex& index, int role) const
 
     const QString faviconUrl = r.toString();
     if ( !faviconUrl.isEmpty() )
-        td.addDownload(faviconUrl, item->getBookId());
+        thumbnailDownloader.addDownload(faviconUrl, item->getBookId());
 
     return QVariant();
 }
@@ -192,7 +192,7 @@ std::shared_ptr<RowNode> ContentManagerModel::createNode(BookInfo bookItem) cons
     auto rowNodePtr = std::shared_ptr<RowNode>(new
                                     RowNode({bookIcon, bookItem["title"],
                                    bookItem["date"],
-                                   QString::fromStdString(kiwix::beautifyFileSize(bookItem["size"].toULongLong())),
+                                   beautifyBytesValue(bookItem["size"].toDouble()),
                                    bookItem["tags"]
                                    }, id, weakRoot));
     std::weak_ptr<RowNode> weakRowNodePtr = rowNodePtr;

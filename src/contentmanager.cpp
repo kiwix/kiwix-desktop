@@ -8,6 +8,9 @@
 #include <QUrlQuery>
 #include <QUrl>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
 #include <QMessageBox>
 #include "contentmanagermodel.h"
 #include <zim/error.h>
@@ -52,6 +55,33 @@ void openFileLocation(QString path, QWidget *parent = nullptr)
     }
 }
 
+bool saveBinaryFile(QString filePath, QByteArray data)
+{
+    // QSaveFile never leaves a partially written file behind
+    QSaveFile file(filePath);
+    return file.open(QIODevice::WriteOnly)
+        && file.write(data) == data.size()
+        && file.commit();
+}
+
+void saveTorrentFile(QString filePath, QByteArray data)
+{
+    if ( !saveBinaryFile(filePath, data) ) {
+        auto errorText = gt("failed-to-save-file");
+        errorText = errorText.replace("{{PATH}}", filePath);
+        throw KiwixAppError(gt("error-title"), errorText);
+    }
+}
+
+void removeTorrentFile(QString bookId)
+{
+    try {
+        QFile::remove(DownloadManager::getTorrentFilePath(bookId));
+    } catch ( const KiwixAppError& ) {
+        // No directory for torrent files, hence nothing to remove
+    }
+}
+
 } // unnamed namespace
 
 ContentManager::ContentManager(Library* library)
@@ -85,7 +115,6 @@ ContentManager::ContentManager(Library* library)
     treeView->setColumnWidth(0, 70);
     treeView->setColumnWidth(5, 120);
     // TODO: set width for all columns based on viewport
-    treeView->setAllColumnsShowFocus(true);
 
     setCurrentLanguage(getSettingsManager()->getLanguageList());
     setCurrentCategoryFilter(getSettingsManager()->getCategoryList());
@@ -98,6 +127,13 @@ ContentManager::ContentManager(Library* library)
         setLanguages();
     });
     connect(&m_remoteLibraryManager, &OpdsRequestManager::requestReceived, this, &ContentManager::updateRemoteLibrary);
+    connect(&m_remoteLibraryManager, &OpdsRequestManager::requestFailed, this, [=](int updateId, const QString& errorDetails) {
+        // Failures of superseded updates (including aborted ones) are ignored
+        if ( updateId == m_remoteLibraryUpdateId ) {
+            handleRemoteLibraryError(errorDetails);
+        }
+    });
+    connect(mp_view, &ContentManagerView::retryRequested, this, &ContentManager::updateLibrary);
     connect(mp_view->getView(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(onCustomContextMenu(const QPoint &)));
     connect(this, &ContentManager::pendingRequest, mp_view, &ContentManagerView::showLoader);
     connect(treeView, &QTreeView::doubleClicked, this, &ContentManager::openBookWithIndex);
@@ -117,12 +153,23 @@ ContentManager::ContentManager(Library* library)
 
     connect(this, &DownloadManager::error, this, &ContentManager::handleError);
 
-    if ( DownloadManager::downloadingFunctionalityAvailable() ) {
-        startDownloadUpdaterThread();
-    }
+    startDownloadUpdaterThread();
 
+    m_dirMonitoringPool.setMaxThreadCount(1);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
             this, &ContentManager::asyncUpdateLibraryFromDir);
+
+    connect(&m_torrentFileDownloader, &MiniDownloader::downloadCompleted,
+            this, &ContentManager::torrentFileDownloadComplete);
+
+    connect(&m_torrentFileDownloader, &MiniDownloader::downloadFailed,
+            this, &ContentManager::torrentFileDownloadFailed);
+}
+
+ContentManager::~ContentManager()
+{
+    m_dirMonitoringPool.clear();
+    m_dirMonitoringPool.waitForDone();
 }
 
 void ContentManager::updateModel()
@@ -371,19 +418,19 @@ ContentManager::BookState getStateOfLocalBook(const kiwix::Book& book)
 ContentManager::BookInfo ContentManager::getBookInfos(QString id, const QStringList &keys)
 {
     const kiwix::Book* b = nullptr;
+    bool preferRemote = false;
     try {
         b = &mp_library->getBookById(id);
-        if ( ! mp_library->getBookDownloadId(id).empty() ) {
+        if ( mp_library->isBookBeingDownloaded(id) ) {
             // The book is still being downloaded and has been entered into the
             // local library for technical reasons only. Get the book info from
-            // the remote library.
-            b = nullptr;
+            // the remote library, if possible.
+            preferRemote = true;
         }
     } catch (...) {}
 
-    if ( !b ) {
+    if ( !b || preferRemote ) {
         try {
-            QMutexLocker locker(&remoteLibraryLocker);
             b = &mp_remoteLibrary->getBookById(id.toStdString());
         } catch(...) {}
     }
@@ -407,15 +454,14 @@ ContentManager::BookState ContentManager::getBookState(QString bookId)
 
     try {
         const kiwix::Book& b = mp_library->getBookById(bookId);
-        return mp_library->getBookDownloadId(bookId).empty()
+        return !mp_library->isBookBeingDownloaded(bookId)
              ? getStateOfLocalBook(b)
-             : BookState::DOWNLOADING;
+             : BookState::ERROR_MISSING_ZIM_FILE;
     } catch (...) {}
 
     try {
-        QMutexLocker locker(&remoteLibraryLocker);
         const kiwix::Book& b = mp_remoteLibrary->getBookById(bookId.toStdString());
-        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT).empty()
+        return !b.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT).empty()
              ? BookState::AVAILABLE_ONLINE
              : BookState::METADATA_ONLY;
     } catch (...) {}
@@ -453,10 +499,8 @@ void ContentManager::openBook(const QString &id)
 void ContentManager::openBookPreview(const QString &id)
 {
     try {
-        QMutexLocker locker(&remoteLibraryLocker);
         const std::string &downloadUrl =
             mp_remoteLibrary->getBookById(id.toStdString()).getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT);
-        locker.unlock();
 
         /* Extract the Zim name from the book's download URL */
         const auto zimNameStartIndex = downloadUrl.find_last_of('/') + 1;
@@ -475,18 +519,23 @@ void ContentManager::removeDownload(QString bookId)
     managerModel->setDownloadState(bookId, nullptr);
 }
 
+// Handles downloads that couldn't be started or restored. Any files on the disk
+// are left alone: they may not belong to the download, and if they do, they are
+// reused when the book is downloaded again.
 void ContentManager::downloadDisappeared(QString bookId)
 {
     removeDownload(bookId);
     try {
-        mp_library->getBookById(bookId);
+        if ( !mp_library->isBookBeingDownloaded(bookId) )
+            return;
     } catch ( const std::out_of_range& ) {
         // If the download has disappeared as a result of some
         // obscure chain of events, the book may have disappeared too.
         return;
     }
 
-    mp_library->setBookDownloadId(bookId, "");
+    removeTorrentFile(bookId);
+    mp_library->removeBookFromLibraryById(bookId);
     mp_library->save();
     emit(mp_library->booksChanged());
 }
@@ -494,13 +543,13 @@ void ContentManager::downloadDisappeared(QString bookId)
 void ContentManager::downloadCompleted(QString bookId, QString path)
 {
     removeDownload(bookId);
+    removeTorrentFile(bookId);
     kiwix::Book bCopy(mp_library->getBookById(bookId));
     bCopy.setPath(QDir::toNativeSeparators(path).toStdString());
     bCopy.setPathValid(true);
     // removing book url so that download link in kiwix-serve is not displayed.
     bCopy.setUrl(kiwix::Book::AcquisitionLinkKind::DIRECT, "");
     mp_library->getKiwixLibrary()->addOrUpdateBook(bCopy);
-    mp_library->setBookDownloadId(bookId, "");
     mp_library->save();
     mp_library->bookmarksChanged();
     if (!m_local) {
@@ -519,10 +568,30 @@ void ContentManager::updateDownload(QString bookId, const DownloadInfo& download
             downloadCompleted(bookId, downloadPath);
         } else {
             mp_library->updateBookBeingDownloaded(bookId, downloadPath);
+            const bool wasPaused = downloadState->getStatus() == DownloadState::PAUSED;
             downloadState->update(downloadInfo);
             managerModel->updateDownload(bookId);
+
+            // Report the failure only once after the download has been started
+            // or resumed
+            const bool isPaused = downloadState->getStatus() == DownloadState::PAUSED;
+            if ( downloadInfo["status"].toString() == "error" && isPaused && !wasPaused ) {
+                reportDownloadFailure(bookId, downloadInfo["error"].toString());
+            }
         }
     }
+}
+
+void ContentManager::reportDownloadFailure(QString bookId, QString errorText)
+{
+    std::cerr << "The download of book " << bookId.toStdString()
+              << " failed: " << errorText.toStdString() << std::endl;
+
+    const auto& book = mp_library->getBookById(bookId);
+    auto text = gt("download-failed-text");
+    text = text.replace("{{ZIM}}", QString::fromStdString(book.getTitle()));
+    text = text.replace("{{ERROR}}", errorText);
+    handleError(gt("error-title"), text);
 }
 
 void ContentManager::handleError(QString errSummary, QString errDetails)
@@ -545,49 +614,60 @@ void ContentManager::downloadBook(const QString &id)
     mp_library->addBookBeingDownloaded(book, downloadPath);
     mp_library->save();
 
-    DownloadManager::addRequest(DownloadState::START, id);
+    DownloadManager::addRequest(DownloadState::CREATE, id);
     const auto downloadState = DownloadManager::getDownloadState(id);
     managerModel->setDownloadState(id, downloadState);
+
+    const auto url = book.getUrl(kiwix::Book::AcquisitionLinkKind::BITTORRENT);
+    qInfo() << "Getting torrent file " << QString::fromStdString(url) << " ...";
+    m_torrentFileDownloader.addDownload(QString::fromStdString(url), id);
+}
+
+void ContentManager::torrentFileDownloadComplete(QString id,
+                                                 QString url,
+                                                 QByteArray torrentFileData)
+{
+    try {
+        const auto torrentFilePath = DownloadManager::getTorrentFilePath(id);
+        saveTorrentFile(torrentFilePath, torrentFileData);
+        qInfo() << "Obtained torrent file " << url;
+        DownloadManager::addRequest(DownloadState::START, id);
+    } catch (const KiwixAppError& err) {
+        downloadDisappeared(id);
+        emit error(err.summary(), err.details());
+    }
+}
+
+void ContentManager::torrentFileDownloadFailed(QString id, QString url)
+{
+    qInfo() << "Failed to obtain torrent file " << url;
+    downloadDisappeared(id);
+
+    auto errorText = gt("failed-to-fetch-torrent-file");
+    errorText = errorText.replace("{{URL}}", url);
+    emit error(gt("error-title"), errorText);
 }
 
 // This function is called asynchronously in a worker thread processing all
-// download operations. The call is initiated in downloadBook().
+// download operations. The call is initiated in torrentFileDownloadComplete().
 void ContentManager::startDownload(QString id)
 {
-    kiwix::Book book = getRemoteOrLocalBook(id);
-    const auto downloadPath = getSettingsManager()->getDownloadDir();
-    // downloadPath may be different from the value used in
-    // downloadBook(). This may happen in the following scenario:
-    //
-    // 1. aria2c is stuck because of having to save to
-    //    slow storage (and the fact that it is a single-threaded
-    //    application). This may result in startDownload() being
-    //    called with significant delay after downloadBook().
-    //
-    // 2. The user changes the download directory after starting
-    //    a download.
-    //
-    // That's why the checkThatBookCanBeDownloaded() check is repeated here.
-
-    std::string downloadId;
+    const kiwix::Book book = mp_library->getBookById(id);
     try {
-        DownloadManager::checkThatBookCanBeDownloaded(book, downloadPath);
-        downloadId = DownloadManager::startDownload(book, downloadPath);
+        DownloadManager::startDownload(book);
     } catch ( const KiwixAppError& err ) {
+        // Must be handled in the main thread, hence the signal
+        emit DownloadManager::downloadDisappeared(id);
         emit error(err.summary(), err.details());
         return;
     }
 
-    mp_library->addBookBeingDownloaded(book, downloadPath);
-    mp_library->setBookDownloadId(id, downloadId);
-    mp_library->save();
     emit(oneBookChanged(id));
 }
 
 const kiwix::Book& ContentManager::getRemoteOrLocalBook(const QString &id)
 {
     try {
-        QMutexLocker locker(&remoteLibraryLocker);
         return mp_remoteLibrary->getBookById(id.toStdString());
     } catch (...) {
         return mp_library->getBookById(id);
@@ -612,9 +692,6 @@ static const char MSG_FOR_PREVENTED_RMSTAR_OPERATION[] = R"(
 
 void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash)
 {
-#if QT_VERSION < QT_VERSION_CHECK(5, 15, 0)
-    Q_UNUSED(moveToTrash);
-#endif
     const std::string dirPath = kiwix::removeLastPathElement(bookPath);
     const std::string fileGlob = kiwix::getLastPathElement(bookPath) + "*";
 
@@ -625,12 +702,10 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
 
     QDir dir(QString::fromStdString(dirPath), QString::fromStdString(fileGlob));
     for(const QString& file: dir.entryList()) {
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
         if (moveToTrash)
             QFile::moveToTrash(dir.filePath(file));
         else
-#endif
-        dir.remove(file); // moveToTrash will always be false here, no check required.
+            dir.remove(file);
     }
 }
 
@@ -662,11 +737,7 @@ void ContentManager::reallyEraseBook(const QString& id, bool moveToTrash)
 void ContentManager::eraseBook(const QString& id)
 {
     auto text = gt("delete-book-text");
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     const auto moveToTrash = getSettingsManager()->getMoveToTrash();
-#else
-    const auto moveToTrash = false; // we do not support move to trash functionality for qt versions below 5.15
-#endif
     if (moveToTrash) {
         text += formatText(gt("move-files-to-trash-text"));
     } else {
@@ -702,12 +773,17 @@ void ContentManager::cancelBook(const QString& id)
 void ContentManager::downloadWasCancelled(const QString& id)
 {
     removeDownload(id);
+    removeTorrentFile(id);
 
     // incompleted downloaded file should be perma deleted
-    eraseBookFilesFromComputer(mp_library->getBookFilePath(id), false);
+    QFile::remove(QString::fromStdString(mp_library->getBookFilePath(id)));
     mp_library->removeBookFromLibraryById(id);
     mp_library->save();
-    emit(oneBookChanged(id));
+    if (m_local) {
+        emit(mp_library->booksChanged());
+    } else {
+        emit(oneBookChanged(id));
+    }
 }
 
 void ContentManager::setCurrentLanguage(FilterList langPairList)
@@ -761,21 +837,67 @@ void ContentManager::updateLibrary() {
         emit(booksChanged());
         return;
     }
+    ++m_remoteLibraryUpdateId;
     try {
         emit(pendingRequest(true));
-        m_remoteLibraryManager.doUpdate(m_currentLanguage, m_categoryFilter);
-    } catch (std::runtime_error&) {}
+        m_remoteLibraryManager.doUpdate(m_remoteLibraryUpdateId, m_currentLanguage, m_categoryFilter);
+    } catch (const std::runtime_error& e) {
+        handleRemoteLibraryError(e.what());
+    }
 }
 
-void ContentManager::updateRemoteLibrary(const QString& content) {
+namespace
+{
+
+// Technical description of the problem, intended for the log
+QString describeInvalidCatalog(const QString& content, const QString& url)
+{
+    return QString("%1 replied with an invalid catalog (%2 characters): %3")
+               .arg(url, QString::number(content.size()), content.left(200));
+}
+
+} // unnamed namespace
+
+void ContentManager::updateRemoteLibrary(int updateId, const QString& content) {
+    if ( updateId != m_remoteLibraryUpdateId ) {
+        // Another update has been requested in the meantime
+        return;
+    }
+
     (void) QtConcurrent::run([=]() {
-        QMutexLocker locker(&remoteLibraryLocker);
-        mp_remoteLibrary = kiwix::Library::create();
-        kiwix::Manager manager(mp_remoteLibrary);
-        manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
-        emit(this->booksChanged());
-        emit(this->pendingRequest(false));
+        const auto library = kiwix::Library::create();
+        kiwix::Manager manager(library);
+        const bool isValid = manager.readOpds(content.toStdString(), getRemoteLibraryUrl().toStdString());
+
+        // This is a worker thread, so let the main thread handle the result
+        QMetaObject::invokeMethod(this, [=]() {
+            if ( updateId != m_remoteLibraryUpdateId ) {
+                // Another update has been requested during parsing
+                return;
+            }
+            // An invalid catalog must not leave the previous library in use
+            setRemoteLibrary(isValid ? library : kiwix::Library::create());
+            if ( !isValid ) {
+                handleRemoteLibraryError(describeInvalidCatalog(content, getRemoteLibraryUrl()));
+            }
+        }, Qt::QueuedConnection);
     });
+}
+
+void ContentManager::setRemoteLibrary(kiwix::LibraryPtr library)
+{
+    mp_remoteLibrary = library;
+    emit(booksChanged());
+    emit(pendingRequest(false));
+}
+
+void ContentManager::handleRemoteLibraryError(const QString& errorDetails)
+{
+    qWarning() << "Failed to load the online catalog:" << errorDetails;
+    // The user may have switched to the local files in the meantime
+    if ( !m_local ) {
+        mp_view->showError(gt("catalog-error-text"));
+    }
 }
 
 void ContentManager::updateLanguages(const QString& content) {
@@ -806,6 +928,21 @@ void ContentManager::setSearch(const QString &search)
     emit(booksChanged());
 }
 
+QStringList ContentManager::getBooksVisibleInLocalLibrary(kiwix::Filter filter) const
+{
+    filter.local(true);
+    QStringList list;
+    for ( const auto& bookId : mp_library->listBookIds(filter, m_sortBy, m_sortOrderAsc) ) {
+        // Books being downloaded are listed too, since they
+        // may be missing from the online catalog
+        if ( mp_library->getBookById(bookId).isPathValid()
+          || mp_library->isBookBeingDownloaded(bookId) ) {
+            list.append(bookId);
+        }
+    }
+    return list;
+}
+
 QStringList ContentManager::getBookIds()
 {
     kiwix::Filter filter;
@@ -824,12 +961,9 @@ QStringList ContentManager::getBookIds()
         filter.category(m_categoryFilter.toStdString());
 
     if (m_local) {
-        filter.local(true);
-        filter.valid(true);
-        return mp_library->listBookIds(filter, m_sortBy, m_sortOrderAsc);
+        return getBooksVisibleInLocalLibrary(filter);
     } else {
         filter.remote(true);
-        QMutexLocker locker(&remoteLibraryLocker);
         auto bookIds = mp_remoteLibrary->filter(filter);
         mp_remoteLibrary->sort(bookIds, m_sortBy, m_sortOrderAsc);
         QStringList list;
@@ -864,6 +998,23 @@ void ContentManager::setMonitoredDirectories(QStringSet dirList)
     for (auto path : m_watcher.directories()) {
         m_watcher.removePath(path);
     }
+
+    // drop the pending jobs, all directories are going to be scanned anyway
+    m_dirMonitoringPool.clear();
+    (void) QtConcurrent::run(&m_dirMonitoringPool, [=]() {
+        resetKnownZims(dirList);
+    });
+
+    for (auto dir : dirList) {
+        if (dir != "") {
+            m_watcher.addPath(dir);
+            asyncUpdateLibraryFromDir(dir);
+        }
+    }
+}
+
+void ContentManager::resetKnownZims(QStringSet dirList)
+{
     m_knownZimsInDir.clear();
     MonitoredZimFileInfo libraryZimFileInfo;
     libraryZimFileInfo.status = MonitoredZimFileInfo::ADDED_TO_THE_LIBRARY;
@@ -873,15 +1024,13 @@ void ContentManager::setMonitoredDirectories(QStringSet dirList)
             for ( const auto& fname : mp_library->getLibraryZimsFromDir(dir) ) {
                 zimsInDir.insert(fname, libraryZimFileInfo);
             }
-            m_watcher.addPath(dir);
-            asyncUpdateLibraryFromDir(dir);
         }
     }
 }
 
 void ContentManager::asyncUpdateLibraryFromDir(QString dir)
 {
-    (void) QtConcurrent::run([=]() {
+    (void) QtConcurrent::run(&m_dirMonitoringPool, [=]() {
         updateLibraryFromDir(dir);
     });
 }
@@ -929,8 +1078,8 @@ const char* monitoredDirZimFileHandlingMsgs[] = {
     "the file was added to the library",
     "the file could not be added to the library",
     "it is an unchanged known bad zim file",
-    "deferring the check of an updated bad zim file",
-    "bad zim file was updated but a deferred request to check it is pending"
+    "deferring the check of a bad zim file",
+    "a deferred request to check the bad zim file is pending"
 };
 
 #endif
@@ -955,14 +1104,28 @@ bool ContentManager::MonitoredZimFileInfo::fileKeepsBeingModified() const
     return this->lastModified > now.addMSecs(-FILE_STABILITY_DURATION_MS);
 }
 
+bool ContentManager::MonitoredZimFileInfo::failedRecently() const
+{
+    // A file that couldn't be added is watched for changes for this long,
+    // since copying it may have only paused.
+    const qint64 RETRY_WINDOW_MS = 30000;
+
+    const QDateTime now = QDateTime::currentDateTime();
+    return this->lastFailure.isValid()
+        && this->lastFailure > now.addMSecs(-RETRY_WINDOW_MS);
+}
+
 void ContentManager::MonitoredZimFileInfo::updateStatus(const MonitoredZimFileInfo& prevInfo)
 {
     Q_ASSERT(prevInfo.status != ADDED_TO_THE_LIBRARY);
 
-    if ( this->lastModified == prevInfo.lastModified ) {
-        this->status = UNCHANGED_KNOWN_BAD_ZIM_FILE;
-    } else if ( prevInfo.status == PROCESS_LATER ) {
+    if ( prevInfo.status == PROCESS_LATER ) {
         this->status = DEFERRED_PROCESSING_ALREADY_PENDING;
+    } else if ( this->lastModified == prevInfo.lastModified
+             && this->size == prevInfo.size ) {
+        this->status = prevInfo.failedRecently()
+                     ? PROCESS_LATER
+                     : UNCHANGED_KNOWN_BAD_ZIM_FILE;
     } else if ( this->fileKeepsBeingModified() ) {
         this->status = PROCESS_LATER;
     } else {
@@ -976,7 +1139,9 @@ ContentManager::MonitoredZimFileInfo ContentManager::getMonitoredZimFileInfo(QSt
 
     MonitoredZimFileInfo zimFileInfo;
 
-    zimFileInfo.lastModified = QFileInfo(bookPath).lastModified();
+    const QFileInfo fileInfo(bookPath);
+    zimFileInfo.lastModified = fileInfo.lastModified();
+    zimFileInfo.size = fileInfo.size();
 
     const auto& zimsInDir = m_knownZimsInDir[dir];
     const auto fileInfoEntry = zimsInDir.constFind(fileName);
@@ -1004,7 +1169,15 @@ int ContentManager::handleZimFileInMonitoredDir(QString dir, QString fileName)
         zfi.status = addedToLib
                    ? MonitoredZimFileInfo::ADDED_TO_THE_LIBRARY
                    : MonitoredZimFileInfo::COULD_NOT_BE_ADDED_TO_THE_LIBRARY;
+        if ( !addedToLib ) {
+            zfi.lastFailure = QDateTime::currentDateTime();
+        }
         m_knownZimsInDir[dir].insert(fileName, zfi);
+        if ( !addedToLib ) {
+            // The file may still be being copied. Its further growth won't
+            // trigger QFileSystemWatcher::directoryChanged().
+            deferHandlingOfZimFileInMonitoredDir(dir, fileName);
+        }
     }
     return zfi.status;
 }
@@ -1022,7 +1195,6 @@ ContentManager::QStringSet ContentManager::getLibraryZims(QString dirPath) const
 
 void ContentManager::updateLibraryFromDir(QString dirPath)
 {
-    QMutexLocker locker(&m_updateFromDirMutex);
     const QDir dir(dirPath);
     const QStringSet zimsPresentInLib = getLibraryZims(dirPath);
 
@@ -1043,9 +1215,13 @@ void ContentManager::updateLibraryFromDir(QString dirPath)
 
 void ContentManager::handleZimFileInMonitoredDirDeferred(QString dir, QString fileName)
 {
-    QMutexLocker locker(&m_updateFromDirMutex);
     DBGOUT("ContentManager::handleZimFileInMonitoredDirDeferred(" << dir << ", " << fileName << ")");
-    m_knownZimsInDir[dir][fileName].status = MonitoredZimFileInfo::PROCESS_NOW;
+    auto& zimsInDir = m_knownZimsInDir[dir];
+    if ( zimsInDir.value(fileName).status != MonitoredZimFileInfo::PROCESS_LATER ) {
+        // this deferred check is no longer relevant
+        return;
+    }
+    zimsInDir[fileName].status = MonitoredZimFileInfo::PROCESS_NOW;
     if ( handleZimFileInMonitoredDirLogged(dir, fileName) ) {
         mp_library->save();
         emit(booksChanged());
@@ -1059,7 +1235,9 @@ void ContentManager::deferHandlingOfZimFileInMonitoredDir(QString dir, QString f
     m_knownZimsInDir[dir][fname].status = MonitoredZimFileInfo::PROCESS_LATER;
 
     QTimer::singleShot(DEBOUNCING_DELAY_MILLISECONDS, this, [=]() {
-        handleZimFileInMonitoredDirDeferred(dir, fname);
+        (void) QtConcurrent::run(&m_dirMonitoringPool, [=]() {
+            handleZimFileInMonitoredDirDeferred(dir, fname);
+        });
     });
 }
 

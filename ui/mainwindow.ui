@@ -53,8 +53,8 @@
          <widget class="QToolButton" name="prevTabButton">
           <property name="maximumSize">
            <size>
-            <width>40</width>
-            <height>40</height>
+            <width>36</width>
+            <height>36</height>
            </size>
           </property>
           <property name="text">
@@ -75,8 +75,8 @@
          <widget class="QToolButton" name="newTabSideButton">
           <property name="maximumSize">
            <size>
-            <width>40</width>
-            <height>40</height>
+            <width>36</width>
+            <height>36</height>
            </size>
           </property>
           <property name="text">
@@ -98,8 +98,8 @@
          <widget class="QToolButton" name="nextTabButton">
           <property name="maximumSize">
            <size>
-            <width>40</width>
-            <height>40</height>
+            <width>36</width>
+            <height>36</height>
            </size>
           </property>
           <property name="text">

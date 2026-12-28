@@ -3,16 +3,17 @@
 
 #include "library.h"
 #include "contentmanager.h"
+#include "httpclient.h"
 #include "tabbar.h"
 #include "mainwindow.h"
-#include "kiwix/downloader.h"
-#include <kiwix/kiwixserve.h>
+#include <kiwix/server.h>
 #include "kprofile.h"
 #include "settingsmanager.h"
 #include "translation.h"
 
 #include <QtSingleApplication>
 #include <QApplication>
+#include <QColor>
 #include <QErrorMessage>
 #include <QIcon>
 #include <QMessageBox>
@@ -21,6 +22,7 @@
 
 #include <mutex>
 #include <iostream>
+#include <memory>
 
 typedef TabBar::TabType TabType;
 
@@ -87,7 +89,7 @@ public:
 
     void showMessage(const QString& message, const QString& title, const enum QMessageBox::Icon& icon);
 
-    KProfile* getProfile() { return &m_profile; }
+    KProfile* getProfile() { return mp_profile.get(); }
     Library* getLibrary() { return &m_library; }
     MainWindow* getMainWindow() { return mp_mainWindow; }
     ContentManager* getContentManager() { return mp_manager; }
@@ -95,8 +97,9 @@ public:
     SearchBar& getSearchBar() { return getMainWindow()->getTopWidget()->getSearchBar(); }
     QAction* getAction(Actions action);
     QString getLibraryDirectory() { return m_libraryDirectory; };
-    kiwix::Server* getLocalServer() { return &m_server; }
+    kiwix::Server* getLocalServer();
     SettingsManager* getSettingsManager() { return &m_settingsManager; };
+    HttpClient* getHttpClient() { return &m_httpClient; }
     QString getText(const QString &key) { return m_translation.getText(key); };
     void setMonitorDir(const QString &dir);
     bool isCurrentArticleBookmarked();
@@ -111,6 +114,7 @@ public:
     double getSavedTtsSpeed(const QString& langName) const;
     QString getPrevSaveDir() const;
     void restoreTabs();
+    void openInRunningInstance(const QStringList& zimFiles);
     void setupDirectoryMonitoring();
 
     /**
@@ -122,12 +126,6 @@ public:
      * "Light" always returns false.
      */
     bool isDarkTheme() const;
-
-    /**
-     * @brief Returns the Qt resource path for the global stylesheet
-     *        that matches the current effective theme.
-     */
-    QString getThemeCssPath() const;
 
 public slots:
     void newTab();
@@ -145,16 +143,20 @@ protected:
     void postInit();
 
 private:
+    void useActivationToken(const QString& token);
+
+private:
     QTranslator m_qtTranslator, m_appTranslator;
     SettingsManager m_settingsManager;
-    KProfile m_profile;
+    HttpClient m_httpClient;
+    std::unique_ptr<KProfile> mp_profile;
     QString m_libraryDirectory;
     Library m_library;
     ContentManager* mp_manager;
     MainWindow* mp_mainWindow;
     QErrorMessage* mp_errorDialog;
     std::shared_ptr<kiwix::UpdatableNameMapper> mp_nameMapper;
-    kiwix::Server m_server;
+    std::unique_ptr<kiwix::Server> mp_server;
     Translation m_translation;
     QSettings* mp_session;
 
@@ -170,20 +172,35 @@ private:
 QString getFileContent(QString filePath);
 QString gt(const QString &key);
 /**
- * @brief Returns the CSS content for the correct theme variant.
+ * @brief Returns a style sheet rendered for the effective theme.
  *
- * @param baseCssPath     Qt resource path for the default/light stylesheet.
- * @param customDarkPath  Optional explicit Qt resource path for the dark stylesheet.
- *                        If omitted, "_dark.css" is automatically used if available.
- * @return Content of whichever file matches the effective current theme.
+ * @param cssPath  Qt resource path of the style sheet template. The theme
+ *                 values come from resources/themes/<theme>.json, see
+ *                 renderStyleSheetTemplate() for the template syntax.
  */
-QString themeAwareCss(const QString &baseCssPath, const QString &customDarkPath = QString());
+QString themeAwareCss(const QString &cssPath);
 /**
- * @brief Returns the Qt resource path of an icon for the effective theme.
+ * @brief Returns a style sheet template, given as a string, rendered for
+ *        the effective theme (see themeAwareCss()).
+ */
+QString themeAwareStyleSheet(const QString &styleSheetTemplate);
+/**
+ * @brief Returns a colour of the effective theme.
+ *
+ * @param name  Its name in resources/themes/<theme>.json, e.g. "ACCENT".
+ */
+QColor themeColor(const QString &name);
+/**
+ * @brief Returns the path of an icon for the effective theme.
+ *
+ * Icons are drawn for the light theme. A theme can recolour them with its
+ * ICON_COLORS (see resources/themes and recolorIcon()). The dark theme draws
+ * #000000 and #444444 in its text colour, makes #ffffff fills transparent
+ * and paints "white" fills, which hide parts of an icon, with its window
+ * background. Style sheets use the same icons: url("{{ICON_DIR}}/<name>.svg").
  *
  * @param name  Icon name, without directory or extension (e.g. "close").
- * @return ":/icons/<name>-light.svg" in dark theme if it exists,
- *         ":/icons/<name>.svg" otherwise.
+ * @return ":/icons/<name>.svg", or its recoloured copy.
  */
 QString themeAwareIconPath(const QString &name);
 QIcon themeAwareIcon(const QString &name);

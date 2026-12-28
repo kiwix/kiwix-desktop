@@ -38,6 +38,7 @@ public:
 
 public slots:
     void on_currentTitleChanged(const QString &title);
+    void onSelectedZimChanged();
     void clearSuggestions();
 
 protected:
@@ -52,7 +53,8 @@ private:
     QString m_suggestionsAreValidFor;
     bool m_returnPressed = false;
     QTimer* mp_typingTimer;
-    int m_token;
+    int m_token = 0;
+    bool m_suggestionRequestPending = false;
     bool m_moreSuggestionsAreAvailable = false;
 
     /* We only fetch more suggestions when the user is at the end and tries to
@@ -68,7 +70,9 @@ private slots:
     void onInitialSuggestions(int);
     void onAdditionalSuggestions(int start);
     void fetchSuggestions(NewSuggestionHandlerFuncPtr callback);
+    void onSuggestionHighlighted(const QModelIndex &index);
 
+    bool handleClickOutsideOfSuggestions(const QMouseEvent& event);
     QModelIndex getDefaulSuggestionIndex() const;
     QRect getCompleterRect() const;
 };

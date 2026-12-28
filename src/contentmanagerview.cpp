@@ -11,6 +11,7 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     : QOpenGLWidget(parent), mp_ui(new Ui::contentmanagerview)
 {
     mp_ui->setupUi(this);
+    mp_ui->m_view->setAccessibleName(gt("library"));
     mp_ui->m_view->setSortingEnabled(true);
 
     // Ensure child widgets use stylesheet-defined background colors rather than
@@ -18,6 +19,7 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     mp_ui->stackedWidget->setAttribute(Qt::WA_StyledBackground, true);
     mp_ui->contents->setAttribute(Qt::WA_StyledBackground, true);
     mp_ui->loading->setAttribute(Qt::WA_StyledBackground, true);
+    mp_ui->error->setAttribute(Qt::WA_StyledBackground, true);
 
     auto applyStyle = [this]() {
         mp_ui->m_view->setStyleSheet(themeAwareCss(":/css/_contentManager.css"));
@@ -33,14 +35,18 @@ ContentManagerView::ContentManagerView(QWidget *parent)
     mp_ui->m_view->setCursor(Qt::PointingHandCursor);
 
     loader = new KiwixLoader(mp_ui->loading);
-    mp_ui->stackedWidget->setCurrentIndex(0);
+    mp_ui->stackedWidget->setCurrentWidget(mp_ui->contents);
+
+    mp_ui->retryButton->setText(gt("retry"));
+    connect(mp_ui->retryButton, &QPushButton::clicked, this, &ContentManagerView::retryRequested);
 
     connect(mp_ui->m_view, &QTreeView::clicked, this, &ContentManagerView::onClicked);
     connect(mp_ui->m_view, &QTreeView::expanded, this, &ContentManagerView::onExpanded);
     connect(this, &ContentManagerView::sizeHintChanged, managerDelegate, &QStyledItemDelegate::sizeHintChanged);
 
-    // Needed to reveal the situation with downloads not being updated timely
-    // (due to aria2c becoming unresponsive when saving to slow storage)
+    // Repaint periodically so that the download speed of a download that has
+    // stopped receiving status updates changes to "---"
+    // (see DownloadState::getDownloadSpeed())
     QTimer *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, [this]() { mp_ui->m_view->viewport()->update(); });
     timer->start(1000);
@@ -57,26 +63,29 @@ void ContentManagerView::initializeGL()
 
 void ContentManagerView::paintGL()
 {
-    const bool dark = KiwixApp::instance() && KiwixApp::instance()->isDarkTheme();
+    const QColor background = themeColor("PAGE_BACKGROUND");
     QOpenGLFunctions *f = QOpenGLContext::currentContext() ? QOpenGLContext::currentContext()->functions() : nullptr;
     if (f) {
-        if (dark) {
-            f->glClearColor(0.125f, 0.129f, 0.141f, 1.0f);
-        } else {
-            f->glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
-        }
+        f->glClearColor(background.redF(), background.greenF(), background.blueF(), 1.0f);
         f->glClear(GL_COLOR_BUFFER_BIT);
     }
 }
 
 void ContentManagerView::showLoader(bool show)
 {
-    mp_ui->stackedWidget->setCurrentIndex(show);
+    mp_ui->stackedWidget->setCurrentWidget(show ? mp_ui->loading : mp_ui->contents);
     if (show) {
         loader->startAnimation();
     } else {
         loader->stopAnimation();
     }
+}
+
+void ContentManagerView::showError(const QString& text)
+{
+    loader->stopAnimation();
+    mp_ui->errorText->setText(text);
+    mp_ui->stackedWidget->setCurrentWidget(mp_ui->error);
 }
 
 void ContentManagerView::onClicked(QModelIndex index)

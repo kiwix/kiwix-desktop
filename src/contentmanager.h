@@ -2,12 +2,14 @@
 #define CONTENTMANAGER_H
 
 #include <QObject>
+#include <QThreadPool>
 #include "library.h"
 #include "contentmanagerview.h"
 #include "opdsrequestmanager.h"
 #include "contenttypefilter.h"
 #include "contentmanagermodel.h"
 #include "downloadmanagement.h"
+#include "minidownloader.h"
 
 class ContentManager : public DownloadManager
 {
@@ -60,6 +62,7 @@ public: // types
 
 public: // functions
     ContentManager(Library* library);
+    ~ContentManager();
 
     ContentManagerView* getView() { return mp_view; }
     void setLocal(bool local);
@@ -96,7 +99,7 @@ public slots:
     void setSortBy(const QString& sortBy, const bool sortOrderAsc);
     // eraseBook() asks for confirmation (reallyEraseBook() doesn't)
     void eraseBook(const QString& id);
-    void updateRemoteLibrary(const QString& content);
+    void updateRemoteLibrary(int updateId, const QString& content);
     void updateLanguages(const QString& content);
     void updateCategories(const QString& content);
     void pauseBook(const QString& id, QModelIndex index);
@@ -137,15 +140,19 @@ private: // types
         };
 
         bool fileKeepsBeingModified() const;
+        bool failedRecently() const;
         void updateStatus(const MonitoredZimFileInfo& prevInfo);
 
         ZimFileStatus status = PROCESS_NOW;
         QDateTime lastModified;
+        qint64 size = 0;
+        QDateTime lastFailure;
     };
 
     typedef QMap<QString, MonitoredZimFileInfo> ZimFileName2InfoMap;
 
 private: // functions
+    QStringList getBooksVisibleInLocalLibrary(kiwix::Filter filter) const;
     QStringList getBookIds();
     // reallyEraseBook() doesn't ask for confirmation (unlike eraseBook())
     void reallyEraseBook(const QString& id, bool moveToTrash);
@@ -153,7 +160,10 @@ private: // functions
     void updateModel();
     void setCategories();
     void setLanguages();
+    void handleRemoteLibraryError(const QString& errorDetails);
+    void setRemoteLibrary(kiwix::LibraryPtr library);
     QStringSet getLibraryZims(QString dirPath) const;
+    void resetKnownZims(QStringSet dirList);
     void asyncUpdateLibraryFromDir(QString dir);
     void updateLibraryFromDir(QString dir);
     void handleDisappearedZimFiles(const QString& dirPath, const QStringSet& fileNames);
@@ -171,14 +181,20 @@ private: // functions
     QString getRemoteLibraryUrl() const;
 
     void startDownload(QString bookId) override;
+    void torrentFileDownloadComplete(QString bookId,
+                                     QString url,
+                                     QByteArray torrentFileData);
+    void torrentFileDownloadFailed(QString id, QString url);
     void removeDownload(QString bookId);
     void downloadDisappeared(QString bookId);
     void downloadCompleted(QString bookId, QString path);
+    void reportDownloadFailure(QString bookId, QString errorText);
 
 private: // data
     Library* mp_library;
     kiwix::LibraryPtr mp_remoteLibrary;
     OpdsRequestManager m_remoteLibraryManager;
+    int m_remoteLibraryUpdateId = 0; // id of the latest remote library update
     ContentManagerView* mp_view;
     bool m_local = true;
     QString m_currentLanguage;
@@ -191,11 +207,15 @@ private: // data
     QStringList m_categories;
 
     ContentManagerModel *managerModel;
-    QMutex remoteLibraryLocker;
 
     QFileSystemWatcher m_watcher;
-    QMutex m_updateFromDirMutex;
+
+    // Directory monitoring jobs run one at a time in this single-threaded pool
+    QThreadPool m_dirMonitoringPool;
+    // Must be accessed only from m_dirMonitoringPool
     QMap<QString, ZimFileName2InfoMap> m_knownZimsInDir;
+
+    MiniDownloader m_torrentFileDownloader;
 };
 
 #endif // CONTENTMANAGER_H

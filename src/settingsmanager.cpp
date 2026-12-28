@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QStandardPaths>
 #include <kiwix/tools.h>
 #include <QLocale>
 #include <QList>
@@ -20,6 +21,21 @@ QString getDataDirectory()
         return dataDir;
     
     return QString::fromStdString(kiwix::getCurrentDirectory());
+}
+
+QString getCacheDirectory(const QString& subDir)
+{
+    const QString baseDir = isPortableMode()
+        ? QDir(getDataDirectory()).filePath("cache")
+        : QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (baseDir.isEmpty()) {
+        return QString();
+    }
+    const QString cacheDir = subDir.isEmpty() ? baseDir : QDir(baseDir).filePath(subDir);
+    if (!QDir().mkpath(cacheDir)) {
+        return QString();
+    }
+    return cacheDir;
 }
 
 bool isPortableMode() 
@@ -203,13 +219,11 @@ void SettingsManager::initSettings()
     m_zoomFactor = m_settings.value("view/zoomFactor", 1).toDouble();
     m_kiwixServerIpAddress = m_settings.value("localKiwixServer/ipAddress", QString("0.0.0.0")).toString();
     m_moveToTrash = m_settings.value("moveToTrash", true).toBool();
-    m_reopenTab = m_settings.value("reopenTab", false).toBool();
+    m_reopenTab = m_settings.value("reopenTab", true).toBool();
     m_theme = static_cast<Theme>(m_settings.value("theme", static_cast<int>(Theme::System)).toInt());
     QString defaultLang = QLocale::languageToString(QLocale().language()) + '|' + QLocale().name().split("_").at(0);
 
     /*
-     * Qt5 & Qt6 have slightly different behaviors with regards to initializing QVariant.
-     * The below approach is specifically chosen to work with both versions.
      * m_langList initialized with defaultLang should be of the form:
      *
      * (QVariant(QString, "English|en"))
@@ -218,9 +232,7 @@ void SettingsManager::initSettings()
      *
      * QList(QVariant(QChar, 'E'), QVariant(QChar, 'n'), QVariant(QChar, 'g'), ...
      */
-    QList<QString> defaultLangList; // Qt5 QList doesn't support supplying a constructor list
-    defaultLangList.append(defaultLang);
-    QVariant defaultLangVariant(defaultLangList);
+    const QVariant defaultLangVariant(QStringList{defaultLang});
     m_langList = m_settings.value("language", defaultLangVariant).toList();
 
     m_categoryList = m_settings.value("category", {}).toStringList();

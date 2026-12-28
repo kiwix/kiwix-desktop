@@ -61,47 +61,25 @@ QString getZimIdFromUrl(QUrl url)
     return url.host().split('.')[0];
 }
 
-QString getResultTypeFromUrl(QUrl url)
-{
-    return url.host().split('.')[1];
-}
-
-void WebView::applyCorrectZoomFactor() {
-    auto url = this->url();
-    auto settingsManager = KiwixApp::instance()->getSettingsManager();
-    qreal zoomFactor;
-    const bool isSearchResultsView = QUrlQuery(url).hasQueryItem("pattern") && (getResultTypeFromUrl(url) == "search");
-    if (isSearchResultsView) {
-        zoomFactor = settingsManager->getZoomFactor();
-    } else {
-        auto zimId = getZimIdFromUrl(url);
-        zoomFactor = settingsManager->getZoomFactorByZimId(zimId);
-    }
-    this->setZoomFactor(zoomFactor);
-}
-
 WebView::WebView(QWidget *parent)
     : QWebEngineView(parent)
 {
+    setAccessibleName(gt("article-content"));
     setPage(new WebPage(this));
+    updateBackgroundColor();
+    connect(this, &QWebEngineView::urlChanged, this, &WebView::updateBackgroundColor);
+    connect(KiwixApp::instance()->getSettingsManager(), &SettingsManager::themeChanged,
+            this, &WebView::updateBackgroundColor);
     QObject::connect(this, &QWebEngineView::urlChanged, this, &WebView::onUrlChanged);
     connect(this->page(), &QWebEnginePage::linkHovered, this, [=] (const QString& url) {
         m_linkHovered = url;
     });
 
-    /* In Qt 5.12, the zoom factor is not correctly passed after a fulltext search
-     * Bug Report: https://bugreports.qt.io/browse/QTBUG-51851
-     * This rezooms the page to its correct zoom (default/by ZIM ID) after loading is finished.
-     * If the page is search results, we put the default zoom factor
-     * If in Qt 6.x, the bug is fixed this code can be removed.
-     */
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    connect(this, &QWebEngineView::loadFinished, this, [=] (bool ok) {
+    connect(this, &QWebEngineView::loadFinished, this, [this](bool ok) {
         if (ok) {
-            applyCorrectZoomFactor();
+            setFocus(Qt::OtherFocusReason);
         }
     });
-#endif
 
     const auto channel = new QWebChannel(this);
     const auto kiwixChannelObj = new KiwixWebChannelObject;
@@ -120,6 +98,16 @@ WebView::WebView(QWidget *parent)
 
 WebView::~WebView()
 {}
+
+void WebView::updateBackgroundColor()
+{
+    // A new tab shows nothing but the page background, which is white by
+    // default: give it the colour of the selected tab, so that they join.
+    // Behind a ZIM page keep the default white, which its own style sheet
+    // may rely on.
+    page()->setBackgroundColor(url().isEmpty() ? themeColor("SURFACE")
+                                               : QColor(Qt::white));
+}
 
 bool WebView::isWebActionEnabled(QWebEnginePage::WebAction webAction) const
 {
@@ -268,7 +256,9 @@ QWebEngineView* WebView::createWindow(QWebEnginePage::WebWindowType type)
       || type==QWebEnginePage::WebBrowserTab )
     {
         auto tabWidget = KiwixApp::instance()->getTabWidget();
-        return tabWidget->createNewTab(false, true)->getWebView();
+        auto webView = tabWidget->createNewTab(false, true)->getWebView();
+        webView->mp_opener = this;
+        return webView;
     }
     return nullptr;
 }

@@ -12,7 +12,6 @@
 	},
 	"name": "suomi",
 	"error-title": "Virhe",
-	"error-downloader-window-title": "Latausohjelmaa ei voi luoda",
 	"error-launch-server-message": "Tapahtui virhe!",
 	"open-zim": "Avaa ZIM-tiedosto",
 	"local-kiwix-server": "Paikallinen Kiwix-palvelin",

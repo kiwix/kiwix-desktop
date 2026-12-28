@@ -1,6 +1,5 @@
 #include "opdsrequestmanager.h"
 #include "kiwixapp.h"
-#include "useragent.h"
 
 OpdsRequestManager::OpdsRequestManager()
 {
@@ -11,9 +10,7 @@ QString OpdsRequestManager::getCatalogHost()
     const char* const envVarVal = getenv("KIWIX_CATALOG_HOST");
     return envVarVal
          ? envVarVal
-         // TODO: switch back to "opds.library.kiwix.org" before the release
-         // (the /catalog/v3 feeds are only served by the nightly catalog yet)
-         : "opds.nightly.library.kiwix.org";
+         : "opds.library.kiwix.org";
 }
 
 int OpdsRequestManager::getCatalogPort()
@@ -24,8 +21,14 @@ int OpdsRequestManager::getCatalogPort()
          : 443;
 }
 
-void OpdsRequestManager::doUpdate(const QString& currentLanguage, const QString& categoryFilter)
+void OpdsRequestManager::doUpdate(int updateId, const QString& currentLanguage, const QString& categoryFilter)
 {
+    // The result of the previous update (if any) is no longer needed.
+    // Note that abort() results in requestFailed() with the id of that update.
+    if (mp_contentReply) {
+        mp_contentReply->abort();
+    }
+
     QUrlQuery query;
 
     // Service worker ZIM files are not (yet) supported
@@ -46,8 +49,9 @@ void OpdsRequestManager::doUpdate(const QString& currentLanguage, const QString&
 
     auto mp_reply = opdsResponseFromPath("/catalog/v3/entries", query);
     connect(mp_reply, &QNetworkReply::finished, this, [=]() {
-        receiveContent(mp_reply);
+        receiveContent(updateId, mp_reply);
     });
+    mp_contentReply = mp_reply;
 }
 
 QNetworkReply* OpdsRequestManager::opdsResponseFromPath(const QString &path, const QUrlQuery &query)
@@ -60,10 +64,7 @@ QNetworkReply* OpdsRequestManager::opdsResponseFromPath(const QString &path, con
     url.setPath(path);
     url.setQuery(query);
     qInfo() << "Downloading" << url.toString(QUrl::FullyEncoded);
-    QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setHeader(QNetworkRequest::UserAgentHeader, kiwixUserAgent());
-    return m_networkManager.get(request);
+    return KiwixApp::instance()->getHttpClient()->get(url);
 }
 
 void OpdsRequestManager::getLanguagesFromOpds()
@@ -93,6 +94,17 @@ QString replyContent(QNetworkReply *mp_reply)
     return content;
 }
 
+// Technical description of the failure, intended for the log
+QString getErrorDetails(const QNetworkReply& reply)
+{
+    const auto httpStatus = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute);
+    return QString("%1 (error code: %2, HTTP status: %3, URL: %4)")
+               .arg(reply.errorString(),
+                    QString::number(reply.error()),
+                    httpStatus.isValid() ? httpStatus.toString() : "none",
+                    reply.url().toString(QUrl::FullyEncoded));
+}
+
 void OpdsRequestManager::receiveLanguages(QNetworkReply *mp_reply)
 {
     emit(languagesReceived(replyContent(mp_reply)));
@@ -103,8 +115,14 @@ void OpdsRequestManager::receiveCategories(QNetworkReply *mp_reply)
     emit(categoriesReceived(replyContent(mp_reply)));
 }
 
-void OpdsRequestManager::receiveContent(QNetworkReply *mp_reply)
+void OpdsRequestManager::receiveContent(int updateId, QNetworkReply *mp_reply)
 {
-    emit(requestReceived(replyContent(mp_reply)));
+    if (mp_reply->error() != QNetworkReply::NoError) {
+        const auto details = getErrorDetails(*mp_reply);
+        mp_reply->deleteLater();
+        emit(requestFailed(updateId, details));
+        return;
+    }
+    emit(requestReceived(updateId, replyContent(mp_reply)));
 }
 

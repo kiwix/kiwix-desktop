@@ -8,8 +8,6 @@
 	},
 	"name": "Engelsk",
 	"error-title": "Feil",
-	"error-downloader-window-title": "Kan ikke opprette nedlaster",
-	"error-downloader-launch-message": "Umulig å starte nedlastingsprogrammet. Kiwix vil starte, men ingen nedlastingsfunksjoner vil fungere.",
 	"error-launch-server-message": "En feil har oppstått!",
 	"error-archive": "Kan ikke hente arkivet",
 	"error-opening-file": "Det oppsto en feil ved åpning av filen.",

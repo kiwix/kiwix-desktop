@@ -10,6 +10,8 @@
 #include <QWebEngineScriptCollection>
 #include <QDesktopServices>
 #include <QTemporaryFile>
+#include <QPointer>
+#include <QTimer>
 
 namespace
 {
@@ -25,20 +27,24 @@ QWebEngineScript getScript(QString filename,
     return script;
 }
 
+bool confirmOverwriting(const QString& filePath)
+{
+    const QString text = gt("overwrite-file-text")
+                            .replace("{{FILE}}", QFileInfo(filePath).fileName().toHtmlEscaped());
+    return showKiwixMessageBox(gt("overwrite-file"), text,
+                               KiwixApp::instance()->getMainWindow(),
+                               gt("yes"), gt("no")) == KiwixMessageBox::YesClicked;
 }
 
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    #define DownloadFinishedSignal WebEngineDownloadType::finished
-#else
-    #define DownloadFinishedSignal WebEngineDownloadType::isFinishedChanged
-#endif
+}
 
 QString askForSaveFilePath(const QString& suggestedName)
 {
     const auto app = KiwixApp::instance();
     const QString suggestedPath = app->getPrevSaveDir() + "/" + suggestedName;
-    const QString extension = suggestedName.section(".", -1);
-    const QString filter = extension.isEmpty() ? "" : "(*." + extension + ")";
+    const QString suffix = QFileInfo(suggestedName).suffix();
+    const QString extension = suffix.isEmpty() ? "" : "." + suffix;
+    const QString filter = extension.isEmpty() ? "" : "(*" + extension + ")";
     QString fileName = QFileDialog::getSaveFileName(
             app->getMainWindow(), gt("save-file-as-window-title"),
             suggestedPath, filter);
@@ -46,8 +52,11 @@ QString askForSaveFilePath(const QString& suggestedName)
     if (fileName.isEmpty())
         return QString();
 
-    if (!fileName.endsWith(extension)) {
+    if (!fileName.endsWith(extension, Qt::CaseInsensitive)) {
         fileName.append(extension);
+        // The dialog could only ask about overwriting the name it returned.
+        if (QFileInfo::exists(fileName) && !confirmOverwriting(fileName))
+            return QString();
     }
     app->savePrevSaveDir(QFileInfo(fileName).absolutePath());
     return fileName;
@@ -58,13 +67,9 @@ KProfile::KProfile(QObject *parent) :
 {
     connect(this, &QWebEngineProfile::downloadRequested, this, &KProfile::startDownload);
     installUrlSchemeHandler("zim", &m_schemeHandler);
-    setHttpUserAgent(kiwixUserAgent());
+    setHttpUserAgent(kiwixUserAgent() + QStringLiteral(" KiwixCamera/1"));
     settings()->setAttribute(QWebEngineSettings::FullScreenSupportEnabled, true);
-#if QT_VERSION < QT_VERSION_CHECK(5, 13, 0) // Earlier than Qt 5.13
-    setRequestInterceptor(new ExternalReqInterceptor(this));
-#else // Qt 5.13 and later
     setUrlRequestInterceptor(new ExternalReqInterceptor(this));
-#endif
 
     scripts()->insert(getScript(":/js/headerAnchor.js"));
     scripts()->insert(getScript(":/qtwebchannel/qwebchannel.js",
@@ -74,33 +79,19 @@ KProfile::KProfile(QObject *parent) :
 namespace
 {
 
-void setDownloadFilePath(WebEngineDownloadType* download, QString filePath)
+void setDownloadFilePath(QWebEngineDownloadRequest* download, QString filePath)
 {
-#if QT_VERSION < QT_VERSION_CHECK(5, 14, 0)
-    // WebEngineDownloadType is QWebEngineDownloadItem
-    // and no QWebEngineDownloadItem::setDownloadFileName() yet
-    download->setPath(filePath);
-#else
-    // Same API for QWebEngineDownloadItem and QWebEngineDownloadRequest
     download->setDownloadFileName(filePath);
-#endif
 }
 
-QString getDownloadFilePath(WebEngineDownloadType* download)
+QString getDownloadFilePath(QWebEngineDownloadRequest* download)
 {
-#if QT_VERSION < QT_VERSION_CHECK(5, 14, 0)
-    // WebEngineDownloadType is QWebEngineDownloadItem
-    // and no QWebEngineDownloadItem::downloadFileName() yet
-    return QUrl(download->path()).fileName();
-#else
-    // Same API for QWebEngineDownloadItem and QWebEngineDownloadRequest
     return download->downloadFileName();
-#endif
 }
 
 } // unnamed namespace
 
-void KProfile::openFile(WebEngineDownloadType* download)
+void KProfile::openFile(QWebEngineDownloadRequest* download)
 {
     const QString defaultFileName = getDownloadFilePath(download);
     QTemporaryFile tempFile(QDir::tempPath() + "/XXXXXX." + QFileInfo(defaultFileName).suffix());
@@ -109,8 +100,9 @@ void KProfile::openFile(WebEngineDownloadType* download)
         QString tempFilePath = tempFile.fileName();
         tempFile.close();
         setDownloadFilePath(download, tempFilePath);
-        connect(download, &DownloadFinishedSignal, [tempFilePath]() {
-            if(!QDesktopServices::openUrl(QUrl::fromLocalFile(tempFilePath)))
+        connect(download, &QWebEngineDownloadRequest::isFinishedChanged, [=]() {
+            if (download->state() != QWebEngineDownloadRequest::DownloadCompleted
+             || !QDesktopServices::openUrl(QUrl::fromLocalFile(tempFilePath)))
                 showInfoBox(gt("error-title"), gt("error-opening-file"), KiwixApp::instance()->getMainWindow());
         });
         download->accept();
@@ -120,7 +112,7 @@ void KProfile::openFile(WebEngineDownloadType* download)
     }
 }
 
-void KProfile::saveFile(WebEngineDownloadType* download)
+void KProfile::saveFile(QWebEngineDownloadRequest* download)
 {
     const QString defaultFileName = getDownloadFilePath(download);
     const QString fileName = askForSaveFilePath(defaultFileName);
@@ -130,20 +122,32 @@ void KProfile::saveFile(WebEngineDownloadType* download)
     }
 
     setDownloadFilePath(download, fileName);
-    connect(download, &DownloadFinishedSignal, this, &KProfile::downloadFinished);
+    connect(download, &QWebEngineDownloadRequest::isFinishedChanged, this, [=]() {
+        downloadFinished(download);
+    });
     download->accept();
 }
 
-void KProfile::downloadFinished()
+void KProfile::downloadFinished(QWebEngineDownloadRequest* download)
 {
+    // The finished signal is also emitted for downloads that failed.
+    if (download->state() != QWebEngineDownloadRequest::DownloadCompleted) {
+        showInfoBox(gt("error-title"),
+                    gt("error-saving-file"),
+                    KiwixApp::instance()->getMainWindow()
+        );
+        return;
+    }
+
     showInfoBox(gt("download-finished"),
                 gt("download-finished-message"),
                 KiwixApp::instance()->getMainWindow()
     );
 }
 
-void KProfile::startDownload(WebEngineDownloadType* download)
+void KProfile::startDownload(QWebEngineDownloadRequest* download)
 {
+    const QPointer<QWebEnginePage> page = download->page();
     const auto res = showKiwixMessageBox(
                             gt("save-or-open"),
                             gt("save-or-open-text"),
@@ -154,13 +158,17 @@ void KProfile::startDownload(WebEngineDownloadType* download)
 
     if (res == KiwixMessageBox::YesClicked) {
         saveFile(download);
-        return;
-    }
-    if (res == KiwixMessageBox::NoClicked) {
+    } else if (res == KiwixMessageBox::NoClicked) {
         openFile(download);
-        return;
+    } else {
+        download->cancel();
     }
-    download->cancel();
+
+    // When a link is opened in a new tab, the tab is created before it is
+    // known that the target will be downloaded, and nothing gets loaded in it.
+    // The page is still in use by the caller, hence the delay.
+    const auto tabBar = KiwixApp::instance()->getTabWidget();
+    QTimer::singleShot(0, tabBar, [=]() { tabBar->closeTabIfEmpty(page); });
 }
 
 void ExternalReqInterceptor::interceptRequest(QWebEngineUrlRequestInfo &info)

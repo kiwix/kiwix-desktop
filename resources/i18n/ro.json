@@ -9,8 +9,6 @@
 	},
 	"name": "Română",
 	"error-title": "Eroare",
-	"error-downloader-window-title": "Nu se poate lansa sistemul de descărcare",
-	"error-downloader-launch-message": "Imposibil de a lansa descărcarea. Kiwix-desktop va porni, dar toate funcțiile de descărcare nu vor funcționa.",
 	"error-launch-server-message": "A apărut o eroare !",
 	"error-archive": "Nu se poate obține arhiva",
 	"error-opening-file": "A apărut o eroare la deschiderea fișierului.",

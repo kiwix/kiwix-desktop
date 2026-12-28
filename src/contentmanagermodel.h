@@ -5,7 +5,7 @@
 #include <QModelIndex>
 #include <QVariant>
 #include <QIcon>
-#include "thumbnaildownloader.h"
+#include "minidownloader.h"
 #include "rownode.h"
 #include "downloadmanagement.h"
 #include <memory>
@@ -57,7 +57,7 @@ private: // functions
 private: // data
     ContentManager& m_contentMgr;
     std::shared_ptr<RowNode> rootNode;
-    mutable ThumbnailDownloader td;
+    mutable MiniDownloader thumbnailDownloader;
     QMap<QString, size_t> bookIdToRowMap;
     QMap<QString, QByteArray> m_iconMap;
 };
@@ -65,6 +65,12 @@ private: // data
 inline bool isDescriptionIndex(const QModelIndex& index)
 {
     return index.parent().isValid();
+}
+
+// The book of a row (its first column): the row itself, or a description's book.
+inline QModelIndex bookIndex(const QModelIndex& index)
+{
+    return isDescriptionIndex(index) ? index.parent() : index.siblingAtColumn(0);
 }
 
 #endif // CONTENTMANAGERMODEL_H

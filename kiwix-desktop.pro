@@ -6,7 +6,7 @@
 
 lessThan(QT_MAJOR_VERSION, 6): error("Qt6 is required")
 
-QT       += core gui network
+QT       += core gui widgets network
 QT       += webenginewidgets webchannel openglwidgets quick
 QT       += printsupport
 qtHaveModule(texttospeech): QT += texttospeech
@@ -19,8 +19,6 @@ win32 {
 DETECT_WSL = $$system(test -f /proc/sys/fs/binfmt_misc/WSLInterop && echo true || echo false)
 equals(DETECT_WSL , "true"): CONFIG += nostrip
 CONFIG += link_pkgconfig
-
-greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 TARGET = kiwix-desktop
 TEMPLATE = app
@@ -45,7 +43,7 @@ QMAKE_LFLAGS += -std=c++17
 }
 
 # Also change resources/org.kiwix.desktop.appdata.xml
-DEFINES += VERSION="2.5.1"
+DEFINES += VERSION="2.6.0"
 
 # The following define makes your compiler emit warnings if you use
 # any feature of Qt which has been marked as deprecated (the exact warnings
@@ -78,12 +76,14 @@ SOURCES += \
     src/suggestionlistworker.cpp \
     src/suggestionlistmodel.cpp \
     src/suggestionlistdelegate.cpp \
-    src/thumbnaildownloader.cpp \
+    src/minidownloader.cpp \
+    src/httpclient.cpp \
     src/useragent.cpp \
     src/translation.cpp \
     src/main.cpp \
     src/mainwindow.cpp \
     src/kiwixapp.cpp \
+    src/stylesheettemplate.cpp \
     src/kprofile.cpp \
     src/blobbuffer.cpp \
     src/library.cpp \
@@ -98,6 +98,7 @@ SOURCES += \
     src/about.cpp \
     src/contentmanager.cpp \
     src/contentmanagerview.cpp \
+    src/contentmanagertreeview.cpp \
     src/tabbar.cpp \
     src/contentmanagerside.cpp \
     src/readinglistbar.cpp \
@@ -118,6 +119,7 @@ HEADERS += \
     src/contentmanagerheader.h \
     src/contentmanagermodel.h \
     src/contentmanagerview.h \
+    src/contentmanagertreeview.h \
     src/contenttypefilter.h \
     src/descriptionnode.h \
     src/downloadmanagement.h \
@@ -133,11 +135,13 @@ HEADERS += \
     src/suggestionlistworker.h \
     src/suggestionlistmodel.h \
     src/suggestionlistdelegate.h \
-    src/thumbnaildownloader.h \
+    src/minidownloader.h \
+    src/httpclient.h \
     src/useragent.h \
     src/translation.h \
     src/mainwindow.h \
     src/kiwixapp.h \
+    src/stylesheettemplate.h \
     src/kprofile.h \
     src/blobbuffer.h \
     src/library.h \
@@ -161,7 +165,6 @@ HEADERS += \
     src/localkiwixserver.h \
     src/fullscreenwindow.h \
     src/fullscreennotification.h \
-    src/menuproxystyle.h \
     src/zimview.h \
     src/portutils.h \
     src/css_constants.h \
@@ -247,13 +250,17 @@ QMAKE_CXXFLAGS += $$PKGCONFIG_CFLAGS
 QMAKE_CFLAGS += $$PKGCONFIG_CFLAGS
 
 !win32 {
+   LIBTORRENT_CFLAGS = $$system(pkg-config --cflags $$PKGCONFIG_OPTION libtorrent-rasterbar)
+   QMAKE_CXXFLAGS += $$LIBTORRENT_CFLAGS
+   QMAKE_CFLAGS += $$LIBTORRENT_CFLAGS
    LIBS += $$system(pkg-config --libs $$PKGCONFIG_OPTION $$DEPS_DEFINITION)
-   LIBS += -ltorrent-rasterbar
-   QMAKE_CXXFLAGS += -DENABLE_LIBTORRENT
+   LIBS += $$system(pkg-config --libs $$PKGCONFIG_OPTION libtorrent-rasterbar)
 }
 
 win32 {
   LIBS += $$system(python scripts/pkg-config-wrapper.py --libs $$PKGCONFIG_OPTION $$DEPS_DEFINITION)
+  LIBS += -llibtorrent-rasterbar -llibtry_signal -L"C:\Program Files\OpenSSL\lib\VC\x64\MD" -llibcrypto -llibssl
+  LIBS += -luser32 # AllowSetForegroundWindow()
 }
 
 RESOURCES += \

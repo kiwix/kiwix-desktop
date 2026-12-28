@@ -8,8 +8,6 @@
 	},
 	"name": "پښتو",
 	"error-title": "تېروتنه",
-	"error-downloader-window-title": "راکښته‌کوونکی نشي جوړولی",
-	"error-downloader-launch-message": "د راکښته‌کولو پيلولو ناشوني دي. د کيويکس ډيسکټاپ به پيل شي؛ خو د راکښته‌کولو کړنچار به کار ونه کړي.",
 	"error-launch-server-message": "يوه تېروتنه پېښه‌شوې!",
 	"error-archive": "خونديځ نشي ترلاسه کېدای",
 	"error-opening-file": "د دوتنې په پرانېستلو کې يوه تېروتنه وشوه.",

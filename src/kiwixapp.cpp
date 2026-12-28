@@ -1,4 +1,6 @@
 #include "kiwixapp.h"
+#include "stylesheettemplate.h"
+#include "css_constants.h"
 #include "zim/error.h"
 #include "zim/version.h"
 #include "kiwix/tools.h"
@@ -8,6 +10,7 @@
 #include <QLibraryInfo>
 #include <QFontDatabase>
 #include <QStyleFactory>
+#include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QAction>
@@ -15,34 +18,60 @@
 #include <QPrintDialog>
 #include <QGuiApplication>
 #include <QStyleHints>
+#include <QJsonDocument>
+#include <QHash>
+#include <QSet>
+#include <QTemporaryDir>
+#include <QDebug>
 #include <thread>
 #include <QMessageBox>
 #if defined(Q_OS_WIN)
 #include <QWindow>
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-#include <QtPlatformHeaders\QWindowsWindowFunctions>
-#else
 #include <qpa/qplatformwindow_p.h>
-#endif
 #endif
 
 const QString DEFAULT_SAVE_DIR = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+
+namespace
+{
+
+const char ACTIVATION_TOKEN_ENV_VAR[] = "XDG_ACTIVATION_TOKEN";
+
+// Other messages are file paths. A path can't contain a null character, so
+// starting with it guarantees that a path is never mistaken for a token.
+const QString ACTIVATION_TOKEN_MESSAGE_PREFIX = QStringLiteral("\0xdg-activation-token:");
+
+} // unnamed namespace
 
 ////////////////////////////////////////////////////////////////////////////////
 // KiwixApp
 ////////////////////////////////////////////////////////////////////////////////
 
+void KiwixApp::loadAndInstallTranslations(QTranslator& translator, const QString& filename, const QString& directory) {
+    if (translator.load(QLocale(), filename, "_", directory)) {
+        installTranslator(&translator);
+    }
+}
+
 KiwixApp::KiwixApp(int& argc, char *argv[])
     : QtSingleApplication("kiwix-desktop", argc, argv),
-      m_profile(),
-      m_libraryDirectory(getDataDirectory()),
-      m_library(m_libraryDirectory),
+      mp_profile(nullptr),
+      m_library(),
       mp_manager(nullptr),
       mp_mainWindow(nullptr),
-      mp_nameMapper(std::make_shared<kiwix::UpdatableNameMapper>(m_library.getKiwixLibrary(), false)),
-      m_server(m_library.getKiwixLibrary(), mp_nameMapper),
+      mp_nameMapper(nullptr),
+      mp_server(nullptr),
       mp_session(nullptr)
 {
+}
+
+void KiwixApp::init()
+{
+    mp_profile = std::make_unique<KProfile>();
+    m_libraryDirectory = getDataDirectory();
+    m_library.load(m_libraryDirectory);
+    mp_nameMapper = std::make_shared<kiwix::UpdatableNameMapper>(m_library.getKiwixLibrary(), false);
+
     /* Place session file in our global library path */
     QDir dir(m_libraryDirectory);
     mp_session = new QSettings(dir.filePath("kiwix-desktop.session"),
@@ -54,11 +83,7 @@ KiwixApp::KiwixApp(int& argc, char *argv[])
         return;
     }
 
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    QString path = QLibraryInfo::location(QLibraryInfo::TranslationsPath);
-#else
     QString path = QLibraryInfo::path(QLibraryInfo::TranslationsPath);
-#endif
     loadAndInstallTranslations(m_qtTranslator, "qt", path);
     loadAndInstallTranslations(m_appTranslator, "kiwix-desktop", ":/i18n/");
 
@@ -67,26 +92,21 @@ KiwixApp::KiwixApp(int& argc, char *argv[])
     QFontDatabase::addApplicationFont(":/fonts/Selawik/selawksb.ttf");
     QFontDatabase::addApplicationFont(":/fonts/Selawik/selawksl.ttf");
     QFontDatabase::addApplicationFont(":/fonts/Selawik/selawk.ttf");
-    setFont(QFont("Selawik"));
-}
+    QFont font("Selawik");
+    font.setPixelSize(14); // same as in the style sheets
+    setFont(font);
 
-void KiwixApp::loadAndInstallTranslations(QTranslator& translator, const QString& filename, const QString& directory) {
-    if (translator.load(QLocale(), filename, "_", directory)) {
-        installTranslator(&translator);
-    }
-}
-
-void KiwixApp::init()
-{
     mp_manager = new ContentManager(&m_library);
-    mp_manager->setLocal(!m_library.getBookIds().isEmpty());
+    kiwix::Filter localFilter;
+    localFilter.local(true);
+    localFilter.valid(true);
+    mp_manager->setLocal(!m_library.listBookIds(localFilter, kiwix::UNSORTED, true).isEmpty());
 
     auto icon = QIcon();
     icon.addFile(":/icons/kiwix-app-icons-square.svg");
     setWindowIcon(icon);
 
     setApplicationName("Kiwix");
-    setDesktopFileName("org.kiwix.desktop");
     applyTheme(m_settingsManager.getTheme());
 
     createActions();
@@ -102,23 +122,48 @@ void KiwixApp::init()
 #ifdef Q_OS_WIN
     QWindow *window = mp_mainWindow->windowHandle();
     if (window) {
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        QWindowsWindowFunctions::setHasBorderInFullScreen(window, true);
-#else
         auto nativeWindow = window->nativeInterface<QNativeInterface::Private::QWindowsWindow>();
         if (nativeWindow) {
             nativeWindow->setHasBorderInFullScreen(true);
         }
-#endif
     }
 #endif
     connect(this, &QtSingleApplication::messageReceived, this, [=](const QString &message) {
-        if (!message.isEmpty()) {
+        if (message.startsWith(ACTIVATION_TOKEN_MESSAGE_PREFIX)) {
+            useActivationToken(message.mid(ACTIVATION_TOKEN_MESSAGE_PREFIX.size()));
+        } else if (!message.isEmpty()) {
             this->openZimFile(message);
         }
     });
 
     restoreWindowState();
+}
+
+/* Desktops usually don't let a background application bring its window to the
+   foreground by itself. The application just started by the user (i.e. this one)
+   may do so, therefore pass that permission on to the running instance, whose
+   window is activated whenever it receives a message.
+*/
+void KiwixApp::openInRunningInstance(const QStringList& zimFiles)
+{
+    if (zimFiles.isEmpty())
+        return;
+
+    const QString token = qEnvironmentVariable(ACTIVATION_TOKEN_ENV_VAR);
+    if (!token.isEmpty())
+        sendMessage(ACTIVATION_TOKEN_MESSAGE_PREFIX + token);
+
+    for (const auto& zimFile : zimFiles)
+        sendMessage(zimFile);
+}
+
+void KiwixApp::useActivationToken(const QString& token)
+{
+    /* On Wayland, Qt takes the token from the environment (and removes it from
+       there) when a window is activated. This happens right after the message
+       with the token has been handled. */
+    if (platformName().startsWith("wayland"))
+        qputenv(ACTIVATION_TOKEN_ENV_VAR, token.toUtf8());
 }
 
 void KiwixApp::setupDirectoryMonitoring()
@@ -131,7 +176,9 @@ void KiwixApp::setupDirectoryMonitoring()
 
 KiwixApp::~KiwixApp()
 {
-    m_server.stop();
+    if (mp_server) {
+        mp_server->stop();
+    }
     if (mp_manager) {
         delete mp_manager;
     }
@@ -231,12 +278,8 @@ void KiwixApp::printPage()
         }
         delete printer;
     };
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        webview->page()->print(printer, onPrintFinished);
-#else
         webview->print(printer);
         connect(webview, &QWebEngineView::printFinished, this, onPrintFinished);
-#endif
     }
 }
 
@@ -285,6 +328,14 @@ void KiwixApp::showMessage(const QString &message, const QString &title, const e
 QAction *KiwixApp::getAction(KiwixApp::Actions action)
 {
     return mpa_actions[action];
+}
+
+kiwix::Server* KiwixApp::getLocalServer()
+{
+    if (!mp_server) {
+        mp_server = std::make_unique<kiwix::Server>(m_library.getKiwixLibrary(), mp_nameMapper);
+    }
+    return mp_server.get();
 }
 
 bool KiwixApp::isCurrentArticleBookmarked()
@@ -557,7 +608,9 @@ void KiwixApp::handleItemsState(TabType tabType)
 
 void KiwixApp::updateNameMapper()
 {
-  mp_nameMapper->update();
+  if (mp_nameMapper) {
+    mp_nameMapper->update();
+  }
 }
 
 void KiwixApp::printVersions(std::ostream& out) {
@@ -585,12 +638,6 @@ bool KiwixApp::isDarkTheme() const
 #endif
 }
 
-QString KiwixApp::getThemeCssPath() const
-{
-    return isDarkTheme() ? QStringLiteral(":/css/style_dark.css")
-                         : QStringLiteral(":/css/style.css");
-}
-
 void KiwixApp::applyTheme(SettingsManager::Theme theme)
 {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
@@ -607,7 +654,7 @@ void KiwixApp::applyTheme(SettingsManager::Theme theme)
     Q_UNUSED(theme);
 #endif
 
-    setStyleSheet(getFileContent(getThemeCssPath()));
+    setStyleSheet(themeAwareCss(":/css/style.css"));
     updateActionIcons();
 }
 
@@ -623,30 +670,136 @@ QString getFileContent(QString filePath)
     return content;
 }
 
-QString themeAwareCss(const QString &baseCssPath, const QString &customDarkPath)
+namespace
 {
-    const bool dark = KiwixApp::instance() && KiwixApp::instance()->isDarkTheme();
-    if (!dark)
-        return getFileContent(baseCssPath);
 
-    if (!customDarkPath.isEmpty())
-        return getFileContent(customDarkPath);
+// Sizes from css_constants.h, used by the style sheets as {{NAME}}px.
+QJsonObject cssConstantValues()
+{
+    const auto px = [](int value) { return QString::number(value); };
+    return {
+        {"TAB_PADDING", px(CSS::QTabBar::tab::padding)},
+        {"TAB_BORDER", px(CSS::QTabBar::tab::border)},
+        {"SEARCH_BAR_MARGIN", px(CSS::SearchBar::margin)},
+        {"SEARCH_BAR_BORDER", px(CSS::SearchBar::border)},
+        {"MULTI_ZIM_LIST_PADDING_VERTICAL", px(CSS::MultiZimButton::QListWidget::paddingVertical)},
+        {"MULTI_ZIM_ITEM_PADDING_HORIZONTAL", px(CSS::MultiZimButton::QListWidget::item::paddingHorizontal)},
+        {"MULTI_ZIM_ITEM_BORDER", px(CSS::MultiZimButton::QListWidget::item::border)},
+        {"MULTI_ZIM_SCROLL_BAR_WIDTH", px(CSS::MultiZimButton::QScrollBar::width)},
+        {"ZIM_ITEM_LINE_HEIGHT", px(CSS::ZimItemWidget::QLabel::lineHeight)},
+        {"BACK_BUTTON_MARGIN_LEFT", px(CSS::TopWidget::QToolButton::backButton::marginLeft)},
+        {"BOOK_LIST_PADDING", px(CSS::ContentManagerCSS::QTreeView::padding)},
+        {"SUGGESTION_HEADER_MARGIN_TOP", px(CSS::PopupCSS::QHeaderView::section::marginTop)},
+        {"SUGGESTION_HEADER_PADDING_VERTICAL", px(CSS::PopupCSS::QHeaderView::section::paddingVertical)},
+        {"SUGGESTION_HEADER_PADDING_LEFT", px(CSS::PopupCSS::QHeaderView::section::paddingLeft)},
+        {"SUGGESTION_HEADER_LINE_HEIGHT", px(CSS::PopupCSS::QHeaderView::section::lineHeight)},
+    };
+}
 
-    QString darkPath = baseCssPath;
-    darkPath.replace(QStringLiteral(".css"), QStringLiteral("_dark.css"));
-    if (QFile::exists(darkPath))
-        return getFileContent(darkPath);
+QJsonObject loadThemeValues(const QString &path)
+{
+    QJsonParseError error;
+    const auto doc = QJsonDocument::fromJson(getFileContent(path).toUtf8(), &error);
+    if (!doc.isObject())
+        qWarning() << "Invalid theme file" << path << error.errorString();
+    QJsonObject values = doc.object();
+    const QJsonObject sizes = cssConstantValues();
+    for (auto it = sizes.begin(); it != sizes.end(); ++it)
+        values.insert(it.key(), it.value());
+    return values;
+}
 
-    return getFileContent(baseCssPath);
+bool isDarkThemeInUse()
+{
+    return KiwixApp::instance() && KiwixApp::instance()->isDarkTheme();
+}
+
+// The directory of the icons for a theme: the resources themselves, or their
+// copies recoloured with the theme's ICON_COLORS. Style sheets can only load
+// images from files, so the copies are written to a temporary directory,
+// deleted when Kiwix quits.
+QString iconDirectory(const QString &themeName, const QJsonObject &colors)
+{
+    const QString resourceDir = ":/icons";
+    if (colors.isEmpty())
+        return resourceDir;
+    static QTemporaryDir tempDir;
+    const QString dir = tempDir.path() + "/" + themeName;
+    if (!tempDir.isValid() || !QDir().mkpath(dir)) {
+        qWarning() << "Cannot write the icons of the theme" << themeName;
+        return resourceDir;
+    }
+    const QStringList names = QDir(resourceDir).entryList({"*.svg"}, QDir::Files);
+    for (const QString &name : names) {
+        const QString svg = recolorIcon(getFileContent(resourceDir + "/" + name), colors);
+        QFile file(dir + "/" + name);
+        if (!file.open(QIODevice::WriteOnly) || file.write(svg.toUtf8()) < 0)
+            qWarning() << "Cannot write" << file.fileName();
+    }
+    return dir;
+}
+
+QJsonObject loadThemeValuesWithIcons(const QString &themeName)
+{
+    QJsonObject values = loadThemeValues(":/themes/" + themeName + ".json");
+    values.insert("ICON_DIR", iconDirectory(themeName, values.value("ICON_COLORS").toObject()));
+    return values;
+}
+
+const QJsonObject &currentThemeValues()
+{
+    // Each theme is loaded when it's first used.
+    if (isDarkThemeInUse()) {
+        static const QJsonObject darkValues = loadThemeValuesWithIcons("dark");
+        return darkValues;
+    }
+    static const QJsonObject lightValues = loadThemeValuesWithIcons("light");
+    return lightValues;
+}
+
+}
+
+QString themeAwareStyleSheet(const QString &styleSheetTemplate)
+{
+    return renderStyleSheetTemplate(styleSheetTemplate,
+                                    isDarkThemeInUse() ? "dark" : "light",
+                                    currentThemeValues());
+}
+
+QString themeAwareCss(const QString &cssPath)
+{
+    return themeAwareStyleSheet(getFileContent(cssPath));
+}
+
+QColor themeColor(const QString &name)
+{
+    // Parsed once per theme: this is called while painting.
+    static const auto parseColors = [](const QJsonObject &values) {
+        QHash<QString, QColor> colors;
+        for (auto it = values.begin(); it != values.end(); ++it) {
+            const QColor color(it.value().toString());
+            if (color.isValid())
+                colors.insert(it.key(), color);
+        }
+        return colors;
+    };
+    static const QHash<QString, QColor> lightColors = parseColors(loadThemeValues(":/themes/light.json"));
+    static const QHash<QString, QColor> darkColors = parseColors(loadThemeValues(":/themes/dark.json"));
+    const auto &colors = isDarkThemeInUse() ? darkColors : lightColors;
+    const auto it = colors.constFind(name);
+    if (it != colors.cend())
+        return *it;
+    static QSet<QString> reported; // GUI thread only
+    if (!reported.contains(name)) {
+        reported.insert(name);
+        qWarning() << "No colour" << name << "in the theme";
+    }
+    return QColor();
 }
 
 QString themeAwareIconPath(const QString &name)
 {
-    const bool dark = KiwixApp::instance() && KiwixApp::instance()->isDarkTheme();
-    const QString lightPath = QStringLiteral(":/icons/") + name + QStringLiteral("-light.svg");
-    if (dark && QFile::exists(lightPath))
-        return lightPath;
-    return QStringLiteral(":/icons/") + name + QStringLiteral(".svg");
+    return currentThemeValues().value("ICON_DIR").toString() + "/" + name + ".svg";
 }
 
 QIcon themeAwareIcon(const QString &name)

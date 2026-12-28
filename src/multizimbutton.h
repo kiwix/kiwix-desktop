@@ -29,14 +29,23 @@ class MultiZimButton : public QToolButton {
 public:
     explicit MultiZimButton(QWidget *parent = nullptr);
 
+signals:
+    void selectedZimChanged();
+
 public slots:
     void updateDisplay();
+    void onBooksChanged();
+    void onCurrentZimChanged();
     QStringList getZimIds() const;
 
 private:
     QListWidget* mp_buttonList;
     QButtonGroup* mp_radioButtonGroup;
+    QString m_currentZimId;
+    QString m_selectedZimId;
 
+    bool isBookAvailable(const QString& bookId) const;
+    void setSelectedZimId(const QString& zimId);
     ZimItemWidget* getZimWidget(int row) const;
     void setItemZimWidget(QListWidgetItem* item, const QString& title, const QIcon& icon);
 };

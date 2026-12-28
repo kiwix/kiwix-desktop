@@ -13,8 +13,6 @@
 	},
 	"name": "Polski",
 	"error-title": "Błąd",
-	"error-downloader-window-title": "Nie można utworzyć pobierania",
-	"error-downloader-launch-message": "Nie można uruchomić pobierania, uruchomi się Kiwix-desktop, ale wszystkie funkcje pobierania nie będą działać!",
 	"error-launch-server-message": "Wystąpił błąd!",
 	"open-zim": "Otwórz plik ZIM",
 	"local-kiwix-server": "Lokalny serwer Kiwix",

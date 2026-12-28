@@ -8,8 +8,6 @@
 	},
 	"name": "Slovenčina",
 	"error-title": "Chyba",
-	"error-downloader-window-title": "Nepodarilo za vytvoriť sťahovač",
-	"error-downloader-launch-message": "Nemožno spustiť sťahovač. Kiwix-desktop sa spustí, ale všetky funkcie sťahovania nebudú fungovať.",
 	"error-launch-server-message": "Vyskytla sa chyba!",
 	"error-archive": "Archív sa nedá získať",
 	"error-opening-file": "Pri otváraní súboru sa vyskytla chyba.",

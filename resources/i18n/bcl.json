@@ -6,8 +6,6 @@
 	},
 	"name": "Ingles",
 	"error-title": "Sala",
-	"error-downloader-window-title": "Dai makagibo nin downloader",
-	"error-downloader-launch-message": "Imposible an paglansar kan downloader, mapuon an Kiwix-desktop alagad gabos na download functions dai magana!",
 	"error-launch-server-message": "Igwa nin sala na nangyari!",
 	"error-archive": "Dai makua an archive",
 	"open-zim": "Bukaan an ZIM File",

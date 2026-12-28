@@ -8,8 +8,6 @@
 	},
 	"name": "Kiswahili",
 	"error-title": "Hitilafu",
-	"error-downloader-window-title": "Haiwezi kuunda kipakuzi",
-	"error-downloader-launch-message": "Haiwezekani kuzindua upakuaji, Kiwix-desktop itaanza lakini vitendaji vyote vya upakuaji havitafanya kazi!",
 	"error-launch-server-message": "Hitilafu imetokea!",
 	"error-archive": "Haiwezi kupata kumbukumbu",
 	"open-zim": "Fungua faili ZIM",

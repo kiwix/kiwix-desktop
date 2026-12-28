@@ -96,11 +96,6 @@ SettingsView::SettingsView(QWidget *parent)
         disableInPortableMode(ui->monitorBrowse);
         disableInPortableMode(ui->monitorClear);
     }
-#if QT_VERSION < QT_VERSION_CHECK(5, 15, 0)
-    ui->line_5->hide();
-    ui->moveToTrashLabel->hide();
-    ui->moveToTrashToggle->hide();
-#endif
 #if QT_VERSION < QT_VERSION_CHECK(6, 8, 0)
     ui->line_7->hide();
     ui->themeLabel->hide();

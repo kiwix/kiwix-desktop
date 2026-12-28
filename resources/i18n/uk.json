@@ -15,8 +15,6 @@
 	},
 	"name": "Українська",
 	"error-title": "Помилка",
-	"error-downloader-window-title": "Неможливо створити завантажника",
-	"error-downloader-launch-message": "Неможливо запустити завантажувач. Kiwix-десктоп буде все-одно запущено, але всі завантажувальні функції не будуть працювати!",
 	"error-launch-server-message": "Сталася помилка!",
 	"error-archive": "Не можу отримати архів",
 	"open-zim": "Відкрийте файл ZIM",

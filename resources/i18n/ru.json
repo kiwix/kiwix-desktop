@@ -23,8 +23,6 @@
 	},
 	"name": "русский",
 	"error-title": "Ошибка",
-	"error-downloader-window-title": "Невозможно создать загрузчик",
-	"error-downloader-launch-message": "Невозможно запустить загрузчик, Kiwix для рабочего стола будет запущен, но все функции скачивания будут недоступны!",
 	"error-launch-server-message": "Произошла ошибка!",
 	"error-archive": "Не удалось получить архив",
 	"error-opening-file": "Произошла ошибка при открытии файла.",

@@ -14,8 +14,6 @@
 	},
 	"name": "Português do Brasil",
 	"error-title": "Erro",
-	"error-downloader-window-title": "Não é possível criar o downloader",
-	"error-downloader-launch-message": "Não consigo iniciar o programa de download. O Kiwix Desktop inicia, mas todas as funções de download param de funcionar.",
 	"error-launch-server-message": "Ocorreu um erro!",
 	"error-archive": "Falha ao obter o arquivo",
 	"error-opening-file": "Ocorreu um erro ao abrir o arquivo.",
