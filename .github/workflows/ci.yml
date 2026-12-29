@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   Windows:
     strategy:
@@ -51,6 +54,36 @@ jobs:
         qmake --version
         qmake PREFIX=%cd%\BUILD_win-amd64\INSTALL
         nmake release-all
+
+    - name: Package Windows archive
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = "Stop"
+        $appExe = Get-ChildItem -Path . -Filter kiwix-desktop.exe -Recurse -File |
+          Where-Object { $_.FullName -notmatch '\\dist\\' } |
+          Select-Object -First 1 -ExpandProperty FullName
+        if (-not $appExe) {
+          throw "Compiled kiwix-desktop.exe was not found"
+        }
+        New-Item -ItemType Directory -Force -Path dist | Out-Null
+        & .\scripts\package-windows.ps1 `
+          -AppExe $appExe `
+          -OutDir dist `
+          -ArchiveName kiwix-desktop.zip `
+          -DepsBinDir "$PWD\BUILD_win-amd64\INSTALL\bin" `
+          -OpenSslDir "C:\Program Files\OpenSSL"
+
+    - name: Test Windows package structure
+      shell: pwsh
+      run: |
+        & .\scripts\test-windows-package.ps1 `
+          -PackageDir dist\Kiwix `
+          -ArchivePath dist\kiwix-desktop.zip
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: Windows portable archive
+        path: dist\kiwix-desktop.zip
 
   Linux:
     strategy:
