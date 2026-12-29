@@ -141,40 +141,20 @@ const wchar_t* skipLauncherName(const wchar_t* commandLine)
         return commandLine;
     }
 
-    if (*commandLine == L'"') {
-        ++commandLine;
-        while (*commandLine != L'\0' && *commandLine != L'"') {
-            ++commandLine;
-        }
+    bool inQuotes = false;
+    while (*commandLine != L'\0') {
         if (*commandLine == L'"') {
-            ++commandLine;
+            inQuotes = !inQuotes;
+        } else if (!inQuotes && (*commandLine == L' ' || *commandLine == L'\t')) {
+            break;
         }
-    } else {
-        while (*commandLine != L'\0'
-               && *commandLine != L' '
-               && *commandLine != L'\t') {
-            ++commandLine;
-        }
+        ++commandLine;
     }
 
     while (*commandLine == L' ' || *commandLine == L'\t') {
         ++commandLine;
     }
     return commandLine;
-}
-
-HANDLE duplicateInheritableHandle(HANDLE source)
-{
-    if (source == nullptr || source == INVALID_HANDLE_VALUE) {
-        return nullptr;
-    }
-    HANDLE duplicated = nullptr;
-    const HANDLE currentProcess = GetCurrentProcess();
-    if (!DuplicateHandle(currentProcess, source, currentProcess, &duplicated,
-                         0, TRUE, DUPLICATE_SAME_ACCESS)) {
-        return nullptr;
-    }
-    return duplicated;
 }
 
 void closeIfValid(HANDLE handle)
@@ -184,20 +164,181 @@ void closeIfValid(HANDLE handle)
     }
 }
 
+struct StdHandles {
+    HANDLE input = nullptr;
+    HANDLE output = nullptr;
+    HANDLE error = nullptr;
+    bool inputRedirected = false;
+    bool outputRedirected = false;
+    bool errorRedirected = false;
+
+    bool anyRedirected() const
+    {
+        return inputRedirected || outputRedirected || errorRedirected;
+    }
+};
+
+bool duplicateRequiredHandle(HANDLE source,
+                             HANDLE& outDuplicated,
+                             DWORD& outError)
+{
+    const HANDLE currentProcess = GetCurrentProcess();
+    if (!DuplicateHandle(currentProcess, source, currentProcess, &outDuplicated,
+                         0, TRUE, DUPLICATE_SAME_ACCESS)) {
+        outError = GetLastError();
+        outDuplicated = nullptr;
+        return false;
+    }
+    return true;
+}
+
+bool launchWithRedirectedHandles(const std::wstring& applicationPath,
+                                 std::wstring& commandLine,
+                                 const StdHandles& handles,
+                                 PROCESS_INFORMATION& processInfo,
+                                 DWORD& outError,
+                                 const wchar_t*& outFailedStep)
+{
+    HANDLE childStdin = nullptr;
+    HANDLE childStdout = nullptr;
+    HANDLE childStderr = nullptr;
+    std::vector<unsigned char> attributeListBuffer;
+    bool attributeListInitialized = false;
+
+    auto cleanup = [&]() {
+        if (attributeListInitialized) {
+            DeleteProcThreadAttributeList(
+                reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
+                    attributeListBuffer.data()));
+        }
+        closeIfValid(childStdin);
+        closeIfValid(childStdout);
+        closeIfValid(childStderr);
+    };
+
+    std::vector<HANDLE> inheritedHandles;
+    if (handles.inputRedirected) {
+        if (!duplicateRequiredHandle(handles.input, childStdin, outError)) {
+            outFailedStep = L"duplicate redirected stdin handle";
+            cleanup();
+            return false;
+        }
+        inheritedHandles.push_back(childStdin);
+    }
+    if (handles.outputRedirected) {
+        if (!duplicateRequiredHandle(handles.output, childStdout, outError)) {
+            outFailedStep = L"duplicate redirected stdout handle";
+            cleanup();
+            return false;
+        }
+        inheritedHandles.push_back(childStdout);
+    }
+    if (handles.errorRedirected) {
+        if (!duplicateRequiredHandle(handles.error, childStderr, outError)) {
+            outFailedStep = L"duplicate redirected stderr handle";
+            cleanup();
+            return false;
+        }
+        inheritedHandles.push_back(childStderr);
+    }
+
+    SIZE_T attributeListSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeListSize);
+    if (attributeListSize == 0) {
+        outError = GetLastError();
+        outFailedStep = L"size process thread attribute list";
+        cleanup();
+        return false;
+    }
+
+    attributeListBuffer.resize(attributeListSize);
+    auto* attributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
+        attributeListBuffer.data());
+    if (!InitializeProcThreadAttributeList(attributeList, 1, 0, &attributeListSize)) {
+        outError = GetLastError();
+        outFailedStep = L"initialize process thread attribute list";
+        cleanup();
+        return false;
+    }
+    attributeListInitialized = true;
+
+    if (!UpdateProcThreadAttribute(
+            attributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+            inheritedHandles.data(),
+            inheritedHandles.size() * sizeof(HANDLE),
+            nullptr, nullptr)) {
+        outError = GetLastError();
+        outFailedStep = L"configure inherited standard handle list";
+        cleanup();
+        return false;
+    }
+
+    STARTUPINFOEXW startupInfoEx = {};
+    startupInfoEx.StartupInfo.cb = sizeof(startupInfoEx);
+    startupInfoEx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startupInfoEx.StartupInfo.hStdInput = childStdin;
+    startupInfoEx.StartupInfo.hStdOutput = childStdout;
+    startupInfoEx.StartupInfo.hStdError = childStderr;
+    startupInfoEx.lpAttributeList = attributeList;
+
+    const BOOL created = CreateProcessW(
+        applicationPath.c_str(),
+        &commandLine[0],
+        nullptr,
+        nullptr,
+        TRUE,
+        EXTENDED_STARTUPINFO_PRESENT,
+        nullptr,
+        nullptr,
+        &startupInfoEx.StartupInfo,
+        &processInfo);
+    if (!created) {
+        outError = GetLastError();
+        outFailedStep = nullptr;
+    }
+
+    cleanup();
+    return created != FALSE;
+}
+
+bool launchWithoutRedirectedHandles(const std::wstring& applicationPath,
+                                    std::wstring& commandLine,
+                                    PROCESS_INFORMATION& processInfo,
+                                    DWORD& outError)
+{
+    STARTUPINFOW startupInfo = {};
+    startupInfo.cb = sizeof(startupInfo);
+    const BOOL created = CreateProcessW(
+        applicationPath.c_str(),
+        &commandLine[0],
+        nullptr,
+        nullptr,
+        FALSE,
+        0,
+        nullptr,
+        nullptr,
+        &startupInfo,
+        &processInfo);
+    if (!created) {
+        outError = GetLastError();
+    }
+    return created != FALSE;
+}
+
 } // namespace
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
     // Capture caller-provided standard handles before attaching to a console
     // so redirected stdin/stdout/stderr handles are never clobbered.
-    HANDLE rawStdin = GetStdHandle(STD_INPUT_HANDLE);
-    HANDLE rawStdout = GetStdHandle(STD_OUTPUT_HANDLE);
-    HANDLE rawStderr = GetStdHandle(STD_ERROR_HANDLE);
-
-    const bool stdinRedirected = isRedirectedHandle(rawStdin);
-    const bool stdoutRedirected = isRedirectedHandle(rawStdout);
-    const bool stderrRedirected = isRedirectedHandle(rawStderr);
-    const HANDLE redirectedStderr = stderrRedirected ? rawStderr : nullptr;
+    StdHandles handles;
+    handles.input = GetStdHandle(STD_INPUT_HANDLE);
+    handles.output = GetStdHandle(STD_OUTPUT_HANDLE);
+    handles.error = GetStdHandle(STD_ERROR_HANDLE);
+    handles.inputRedirected = isRedirectedHandle(handles.input);
+    handles.outputRedirected = isRedirectedHandle(handles.output);
+    handles.errorRedirected = isRedirectedHandle(handles.error);
+    const HANDLE redirectedStderr = handles.errorRedirected ? handles.error : nullptr;
 
     // Attach to the invoking terminal when present so kiwix-desktop.exe can
     // attach to this launcher's console for --help, --version, and errors.
@@ -223,8 +364,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
     }
 
     const std::wstring launcherDir = launcherPath.substr(0, separator);
-    const std::wstring internalDirectory = launcherDir + L"\\_internal";
-    const std::wstring applicationPath = internalDirectory + L"\\kiwix-desktop.exe";
+    const std::wstring applicationPath = launcherDir + L"\\_internal\\kiwix-desktop.exe";
 
     // The Windows loader searches applicationPath's directory (_internal) first
     // for kiwix-desktop.exe's DLLs, and Qt resolves plugins relative to it, so
@@ -249,117 +389,32 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
     }
 
     PROCESS_INFORMATION processInfo = {};
-    BOOL created = FALSE;
-    DWORD createError = ERROR_SUCCESS;
+    DWORD launchError = ERROR_SUCCESS;
+    const wchar_t* failedSetupStep = nullptr;
+    const bool launched = handles.anyRedirected()
+        ? launchWithRedirectedHandles(applicationPath, commandLine, handles,
+                                      processInfo, launchError, failedSetupStep)
+        : launchWithoutRedirectedHandles(applicationPath, commandLine,
+                                         processInfo, launchError);
 
-    const bool anyRedirected = stdinRedirected || stdoutRedirected || stderrRedirected;
-    if (anyRedirected) {
-        HANDLE childStdin = stdinRedirected ? duplicateInheritableHandle(rawStdin) : nullptr;
-        HANDLE childStdout = stdoutRedirected ? duplicateInheritableHandle(rawStdout) : nullptr;
-        HANDLE childStderr = stderrRedirected ? duplicateInheritableHandle(rawStderr) : nullptr;
-
-        std::vector<HANDLE> inheritedHandles;
-        if (childStdin != nullptr) {
-            inheritedHandles.push_back(childStdin);
-        }
-        if (childStdout != nullptr) {
-            inheritedHandles.push_back(childStdout);
-        }
-        if (childStderr != nullptr) {
-            inheritedHandles.push_back(childStderr);
-        }
-
-        STARTUPINFOEXW startupInfoEx = {};
-        startupInfoEx.StartupInfo.cb = sizeof(startupInfoEx);
-        startupInfoEx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-        startupInfoEx.StartupInfo.hStdInput = childStdin;
-        startupInfoEx.StartupInfo.hStdOutput = childStdout;
-        startupInfoEx.StartupInfo.hStdError = childStderr;
-
-        std::vector<unsigned char> attributeListBuffer;
-        bool attributeListInitialized = false;
-        DWORD creationFlags = 0;
-        BOOL inheritHandles = FALSE;
-
-        if (!inheritedHandles.empty()) {
-            SIZE_T attributeListSize = 0;
-            InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeListSize);
-            if (attributeListSize > 0) {
-                attributeListBuffer.resize(attributeListSize);
-                auto* attributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
-                    attributeListBuffer.data());
-                if (InitializeProcThreadAttributeList(attributeList, 1, 0, &attributeListSize)) {
-                    attributeListInitialized = true;
-                    if (UpdateProcThreadAttribute(
-                            attributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                            inheritedHandles.data(),
-                            inheritedHandles.size() * sizeof(HANDLE),
-                            nullptr, nullptr)) {
-                        startupInfoEx.lpAttributeList = attributeList;
-                        creationFlags = EXTENDED_STARTUPINFO_PRESENT;
-                        inheritHandles = TRUE;
-                    }
-                }
+    if (!launched) {
+        std::wstring message;
+        if (failedSetupStep != nullptr) {
+            message = L"Failed to " + std::wstring(failedSetupStep)
+                + L" while starting Kiwix:\n"
+                + formatWindowsError(launchError);
+        } else {
+            message = L"Failed to start Kiwix at:\n"
+                + applicationPath + L"\n\n"
+                + formatWindowsError(launchError);
+            if (applicationPath.size() >= MAX_PATH
+                && (launchError == ERROR_FILE_NOT_FOUND
+                    || launchError == ERROR_PATH_NOT_FOUND
+                    || launchError == ERROR_FILENAME_EXCED_RANGE)) {
+                message += L"\n\nThe installation path is longer than the Windows "
+                           L"MAX_PATH limit (260 characters). Try extracting Kiwix "
+                           L"to a shorter directory path.";
             }
-        }
-
-        if (creationFlags == 0) {
-            startupInfoEx.StartupInfo.cb = sizeof(STARTUPINFOW);
-        }
-
-        created = CreateProcessW(
-            applicationPath.c_str(),
-            &commandLine[0],
-            nullptr,
-            nullptr,
-            inheritHandles,
-            creationFlags,
-            nullptr,
-            nullptr,
-            &startupInfoEx.StartupInfo,
-            &processInfo);
-        if (!created) {
-            createError = GetLastError();
-        }
-
-        if (attributeListInitialized) {
-            DeleteProcThreadAttributeList(
-                reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
-                    attributeListBuffer.data()));
-        }
-        closeIfValid(childStdin);
-        closeIfValid(childStdout);
-        closeIfValid(childStderr);
-    } else {
-        STARTUPINFOW startupInfo = {};
-        startupInfo.cb = sizeof(startupInfo);
-        created = CreateProcessW(
-            applicationPath.c_str(),
-            &commandLine[0],
-            nullptr,
-            nullptr,
-            FALSE,
-            0,
-            nullptr,
-            nullptr,
-            &startupInfo,
-            &processInfo);
-        if (!created) {
-            createError = GetLastError();
-        }
-    }
-
-    if (!created) {
-        std::wstring message = L"Failed to start Kiwix at:\n"
-            + applicationPath + L"\n\n"
-            + formatWindowsError(createError);
-        if (applicationPath.size() >= MAX_PATH
-            && (createError == ERROR_FILE_NOT_FOUND
-                || createError == ERROR_PATH_NOT_FOUND
-                || createError == ERROR_FILENAME_EXCED_RANGE)) {
-            message += L"\n\nThe installation path is longer than the Windows "
-                       L"MAX_PATH limit (260 characters). Try extracting Kiwix "
-                       L"to a shorter directory path.";
         }
         reportError(message, redirectedStderr, consoleAttached);
         return 1;

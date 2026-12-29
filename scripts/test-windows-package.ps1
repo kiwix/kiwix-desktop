@@ -49,7 +49,7 @@ function Format-WindowsArgument {
     return $sb.ToString()
 }
 
-function Get-PeDependencies {
+function Get-PeDependency {
     param(
         [string]$BinaryPath,
         [string]$DumpbinPath
@@ -81,7 +81,7 @@ function Get-PeDependencies {
     return $deps
 }
 
-function Assert-PackageDependencies {
+function Assert-PackageDependency {
     param(
         [string]$LauncherPath,
         [string]$AppPath,
@@ -93,7 +93,7 @@ function Assert-PackageDependencies {
     $apiSetPattern = '^(api-ms-win-|ext-ms-)'
 
     # Ensure launcher has no dependency on runtime DLLs inside _internal or VC++ CRT DLLs.
-    $launcherDeps = Get-PeDependencies -BinaryPath $LauncherPath -DumpbinPath $DumpbinPath
+    $launcherDeps = Get-PeDependency -BinaryPath $LauncherPath -DumpbinPath $DumpbinPath
     foreach ($dep in $launcherDeps) {
         if ($dep -match $crtPattern -or $dep -match '^Qt6') {
             throw "Launcher kiwix.exe unexpectedly depends on $dep"
@@ -112,7 +112,7 @@ function Assert-PackageDependencies {
         if (-not $visited.Add($current)) {
             continue
         }
-        foreach ($dep in (Get-PeDependencies -BinaryPath $current -DumpbinPath $DumpbinPath)) {
+        foreach ($dep in (Get-PeDependency -BinaryPath $current -DumpbinPath $DumpbinPath)) {
             if ($dep -match $apiSetPattern) {
                 continue
             }
@@ -194,7 +194,7 @@ Write-Output "Windows package structure is valid"
 
 $dumpbin = Get-Command "dumpbin.exe" -ErrorAction SilentlyContinue
 if ($dumpbin) {
-    Assert-PackageDependencies -LauncherPath $launcher -AppPath $app `
+    Assert-PackageDependency -LauncherPath $launcher -AppPath $app `
         -InternalPath $internalDir -DumpbinPath $dumpbin.Source
 }
 else {
@@ -213,7 +213,16 @@ try {
         -RedirectStandardOutput $realStdout `
         -RedirectStandardError $realStderr
     if (-not $realProcess.WaitForExit(30000)) {
-        $realProcess.Kill()
+        & taskkill.exe /T /F /PID $realProcess.Id | Out-Null
+        if ($LASTEXITCODE -ne 0 -and -not $realProcess.HasExited) {
+            try {
+                $realProcess.Kill()
+            }
+            catch {
+                Write-Warning "Failed to terminate timed-out launcher PID $($realProcess.Id): $_"
+            }
+        }
+        $null = $realProcess.WaitForExit(5000)
         throw "Timed out waiting for packaged kiwix.exe --version"
     }
     if ($realProcess.ExitCode -ne 0) {
@@ -286,22 +295,30 @@ try {
     }
 
     $lines = [System.IO.File]::ReadAllLines($outputFile, [System.Text.Encoding]::UTF8)
-    $recordedCwd = ($lines | Where-Object { $_ -like "CWD=*" } | Select-Object -First 1) -replace '^CWD=', ''
+    $cwdLine = ($lines | Where-Object { $_.StartsWith('CWD=') } | Select-Object -First 1)
+    if ($null -eq $cwdLine) {
+        throw "Launcher test helper did not record CWD"
+    }
+    $recordedCwd = $cwdLine.Substring('CWD='.Length)
     $expectedCwd = (Resolve-Path -LiteralPath $callerDir).Path
     if (-not [string]::Equals($recordedCwd, $expectedCwd, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw "Launcher did not preserve caller working directory. Expected '$expectedCwd', got '$recordedCwd'"
     }
 
-    $argcLine = ($lines | Where-Object { $_ -like "ARGC=*" } | Select-Object -First 1)
-    if (-not $argcLine) {
+    $argcLine = ($lines | Where-Object { $_.StartsWith('ARGC=') } | Select-Object -First 1)
+    if ($null -eq $argcLine) {
         throw "Launcher test helper did not record ARGC"
     }
-    $argc = [int]($argcLine -replace '^ARGC=', '')
+    $argc = [int]$argcLine.Substring('ARGC='.Length)
     if ($argc -ne ($expectedArgs.Count + 1)) {
         throw "Unexpected argument count: expected $($expectedArgs.Count + 1), got $argc. Lines:`n$($lines -join "`n")"
     }
 
-    $arg0 = ($lines | Where-Object { $_ -like "ARG[0]=*" } | Select-Object -First 1) -replace '^ARG\[0\]=', ''
+    $arg0Line = ($lines | Where-Object { $_.StartsWith('ARG[0]=') } | Select-Object -First 1)
+    if ($null -eq $arg0Line) {
+        throw "Missing ARG[0]= in launcher test output"
+    }
+    $arg0 = $arg0Line.Substring('ARG[0]='.Length)
     if (-not [string]::Equals($arg0, $app, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw "Unexpected ARG[0]: expected '$app', got '$arg0'"
     }

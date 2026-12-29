@@ -9,7 +9,7 @@ param(
     [string]$ArchiveName = "Kiwix.zip",
     [string]$DepsBinDir = "",
     [string]$OpenSslDir = "C:\Program Files\OpenSSL",
-    [string]$VcRedistDir = ""
+    [string]$MsvcRuntimeDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -79,7 +79,7 @@ function Find-VcCrtDirectory {
     return $null
 }
 
-function Copy-RequiredOpenSslDlls {
+function Copy-RequiredOpenSslDll {
     param(
         [string]$TargetDir,
         [string]$AppBinary,
@@ -138,15 +138,10 @@ function Copy-RequiredOpenSslDlls {
         }
     }
 
-    # Always include the default OpenSSL DLLs used by kiwix-build when present
-    # (Qt TLS plugins such as qopensslbackend.dll load them dynamically).
+    # Always require the default OpenSSL DLLs used by kiwix-build (Qt TLS
+    # plugins such as qopensslbackend.dll load them dynamically).
     foreach ($defaultDll in @("libcrypto-3-x64.dll", "libssl-3-x64.dll")) {
-        foreach ($dir in $searchDirs) {
-            if (Test-Path -LiteralPath (Join-Path $dir $defaultDll)) {
-                [void]$neededDlls.Add($defaultDll)
-                break
-            }
-        }
+        [void]$neededDlls.Add($defaultDll)
     }
 
     foreach ($dllName in $neededDlls) {
@@ -207,9 +202,9 @@ if ($LASTEXITCODE -ne 0) {
     throw "windeployqt failed with exit code $LASTEXITCODE"
 }
 
-$crtDir = Find-VcCrtDirectory -ExplicitRedistDir $VcRedistDir -ClPath $cl.Source
+$crtDir = Find-VcCrtDirectory -ExplicitRedistDir $MsvcRuntimeDir -ClPath $cl.Source
 if (-not $crtDir) {
-    throw "Could not locate Visual C++ x64 CRT redistributable directory. Run from a Visual Studio Developer shell or pass -VcRedistDir."
+    throw "Could not locate Visual C++ x64 CRT redistributable directory. Run from a Visual Studio Developer shell or pass -MsvcRuntimeDir."
 }
 $crtDlls = Get-ChildItem -LiteralPath $crtDir -Filter "*.dll" -File
 if ($crtDlls.Count -eq 0) {
@@ -218,7 +213,7 @@ if ($crtDlls.Count -eq 0) {
 $crtDlls | Copy-Item -Destination $internalDir -Force
 Write-Output "Bundled app-local VC++ CRT DLLs from: $crtDir"
 
-Copy-RequiredOpenSslDlls -TargetDir $internalDir -AppBinary $internalAppExe `
+Copy-RequiredOpenSslDll -TargetDir $internalDir -AppBinary $internalAppExe `
     -OpenSslRoot $OpenSslDir -DumpbinCommand $dumpbin
 
 $launcherExe = Join-Path $packageDir "kiwix.exe"
