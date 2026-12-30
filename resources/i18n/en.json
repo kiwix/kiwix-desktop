@@ -144,6 +144,8 @@
     "download-exceeds-max-file-size": "Download size exceeds the max file size supported by the target filesystem.",
     "download-dir-missing": "Download directory doesn't exist.",
     "download-dir-not-writable": "Download directory is not writable.",
+    "download-file-exists": "File Already Exists",
+    "download-file-exists-text": "A file with the same name already exists in the download directory:\n{{FILE}}",
     "download-unavailable": "Download Unavailable",
     "download-unavailable-text": "This download is unavailable.",
     "open-book": "Open book",
