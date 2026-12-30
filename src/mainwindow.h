@@ -47,6 +47,7 @@ private:
     Ui::MainWindow *mp_ui;
     About     *mp_about;
     LocalKiwixServer *mp_localKiwixServer;
+    bool m_wasMaximized = false;
 };
 
 #endif // MAINWINDOW_H

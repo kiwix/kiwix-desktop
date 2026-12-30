@@ -97,9 +97,14 @@ void MainWindow::toggleFullScreen() {
     if (isFullScreen()) {
         QApplication::instance()->removeEventFilter(this);
         showTabAndTop();
-        showNormal();
+        if (m_wasMaximized) {
+            showMaximized();
+        } else {
+            showNormal();
+        }
     }
     else {
+        m_wasMaximized = isMaximized();
         QApplication::instance()->installEventFilter(this);
         hideTabAndTop();
         showFullScreen();
