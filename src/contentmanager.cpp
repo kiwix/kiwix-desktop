@@ -9,6 +9,8 @@
 #include <QUrl>
 #include <QDir>
 #include <QMessageBox>
+#include <QDateTime>
+#include <QLocale>
 #include "contentmanagermodel.h"
 #include <zim/error.h>
 #include <zim/item.h>
@@ -337,13 +339,47 @@ QVariant getFaviconDataOrUrl(const kiwix::Book& b)
     return !data.isNull() ? QVariant(data) : QVariant(getFaviconUrl(b));
 }
 
+QString localizeDate(const std::string& dateStr)
+{
+    if (dateStr.empty())
+        return QString();
+
+    const QString rawDate = QString::fromStdString(dateStr);
+
+    // Try parsing common date formats delivered by ZIM metadata / OPDS feeds.
+    QDateTime dateTime;
+    const QStringList formats = {
+        QStringLiteral("yyyy-MM-ddTHH:mm:ssZ"),
+        QStringLiteral("yyyy-MM-ddTHH:mm:ss"),
+        QStringLiteral("yyyy-MM-dd"),
+        QStringLiteral("ddd, dd MMM yyyy HH:mm:ss GMT"),
+        QStringLiteral("ddd, dd MMM yyyy HH:mm:ss +0000"),
+    };
+    for (const QString& fmt : formats) {
+        dateTime = QDateTime::fromString(rawDate, fmt);
+        if (dateTime.isValid())
+            break;
+    }
+    // Fall back to Qt's built-in ISO date parsing.
+    if (!dateTime.isValid())
+        dateTime = QDateTime::fromString(rawDate, Qt::ISODate);
+    if (!dateTime.isValid())
+        dateTime = QDateTime::fromString(rawDate, Qt::ISODateWithMs);
+
+    if (dateTime.isValid())
+        return QLocale::system().toString(dateTime, QLocale::LongFormat);
+
+    // If we could not parse the date, show the raw value as before.
+    return rawDate;
+}
+
 QVariant getBookAttribute(const kiwix::Book& b, const QString& a)
 {
     if ( a == "id" )          return QString::fromStdString(b.getId());
     if ( a == "path" )        return QString::fromStdString(b.getPath());
     if ( a == "title" )       return QString::fromStdString(b.getTitle());
     if ( a == "description" ) return QString::fromStdString(b.getDescription());
-    if ( a == "date" )        return QString::fromStdString(b.getDate());
+    if ( a == "date" )        return localizeDate(b.getDate());
     if ( a == "url" )         return QString::fromStdString(b.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT));
     if ( a == "name" )        return QString::fromStdString(b.getName());
     if ( a == "favicon")      return getFaviconDataOrUrl(b);
