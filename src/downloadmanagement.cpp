@@ -385,6 +385,17 @@ void checkThatBookCanBeSaved(const kiwix::Book& book, QString targetDir)
         throw KiwixAppError(gt("download-storage-error"),
                             gt("download-exceeds-max-file-size"));
     }
+
+    const QString fileName = QString::fromStdString(
+        book.getUrl(kiwix::Book::AcquisitionLinkKind::DIRECT)).split('/').back();
+    if ( !fileName.isEmpty() ) {
+        const QString targetFile = QDir(targetDir).absoluteFilePath(fileName);
+        if ( QFileInfo::exists(targetFile) ) {
+            auto errorText = gt("download-file-exists-text");
+            errorText = errorText.replace("{{FILE}}", targetFile);
+            throw KiwixAppError(gt("download-file-exists"), errorText);
+        }
+    }
 }
 
 } // unnamed namespace

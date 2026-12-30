@@ -148,6 +148,8 @@
 	"download-exceeds-max-file-size": "Error text for the case when the download size exceeds the maximum files size of the filesystem where the download is going to be saved. Reported before the download is started.",
 	"download-dir-missing": "Error text displayed when it turns out that the download directory doesn't exist.",
 	"download-dir-not-writable": "Error text displayed when files cannot be created/saved in the download directory due to permissions",
+	"download-file-exists": "Error title text displayed when a file with the same name as the book to download already exists in the download directory.",
+	"download-file-exists-text": "Error text displayed when a file with the same name as the book to download already exists in the download directory. <code><nowiki>{{FILE}}</nowiki></code> is replaced with the full path of the existing file.",
 	"download-unavailable": "Error title text displayed when the downloading functionality is not available.",
 	"download-unavailable-text": "Error description text displayed when the downloading functionality is not available.",
 	"open-book": "\"Open\" is a imperative, not an adjective.",
