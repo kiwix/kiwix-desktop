@@ -101,8 +101,6 @@
 	"kiwix-server-running-message": "Kiwix 서버가 실행 중입니다. 로컬 네트워크에서 다음 주소로 접속할 수 있습니다:",
 	"kiwix-server-description": "서버를 시작하면 로컬 네트워크의 다른 컴퓨터가 표준 웹 브라우저를 사용하여 Kiwix 라이브러리에 접근할 수 있습니다.",
 	"fullscreen-notification": "현재 전체 화면 모드입니다. 빠져나가려면 ESC를 누르십시오!",
-	"online-files": "온라인 파일",
-	"local-files": "로컬 파일",
 	"category": "분류",
 	"language": "언어",
 	"hide": "숨기기",

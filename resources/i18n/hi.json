@@ -2,13 +2,15 @@
 	"@metadata": {
 		"authors": [
 			"Abijeet Patro",
-			"Juuz0"
+			"Juuz0",
+			"Shubhangi Shukla"
 		]
 	},
 	"name": "हिन्दी",
 	"error-title": "त्रुटि",
 	"error-launch-server-message": "एक त्रुटि आई।",
 	"error-archive": "पुरालेख नहीं मिल सका",
+	"error-saving-file": "फ़ाइल सहेजने में कोई त्रुटि हुई।",
 	"open-zim": "ZIM फ़ाइल खोलें",
 	"local-kiwix-server": "स्थानीय किविक्स सर्वर",
 	"random-article": "यादृच्छिक लेख",
@@ -87,8 +89,7 @@
 	"kiwix-server-running-message": "कीविक्स सर्वर चल रहा है और स्थानीय नेटवर्क में पहुँचा जा सकता हैः",
 	"kiwix-server-description": "सर्वर शुरू करने से स्थानीय नेटवर्क में अन्य कंप्यूटरों को एक मानक वेब ब्राउज़र के साथ आपकी कीविक्स लाइब्रेरी तक पहुंचने की अनुमति मिलती है।",
 	"fullscreen-notification": "अब आप पूर्ण स्क्रीन मोड में हैं. छोड़ने के लिए ESC दबाएँ!",
-	"online-files": "ऑनलाइन फ़ाइलें",
-	"local-files": "स्थानीय फ़ाइलें",
+	"explore": "अन्वेषण करें",
 	"category": "श्रेणी",
 	"language": "भाषा",
 	"hide": "छुपाएँ",
@@ -142,5 +143,9 @@
 	"content-type-searcher-placeholder": "सामग्री प्रकार छानें",
 	"no-details": "केवल परिचय",
 	"no-pictures": "कोई चित्र नहीं",
-	"no-videos": "कोई चलचित्र नहीं"
+	"no-videos": "कोई चलचित्र नहीं",
+	"download-failed-text": "एक त्रुटि के कारण {{ZIM}} का डाउनलोड रोक दिया गया था:\n{{ERROR}}\nपुनः प्रयास करने के लिए डाउनलोड फिर से शुरू करें।",
+	"download-write-error": "डाउनलोड किया गया डेटा डिस्क पर लिखा नहीं जा सकता। हो सकता है कि डिस्क भरी हुई हो या केवल-पढ़ने योग्य (read-only) हो।",
+	"catalog-error-text": "ऑनलाइन कैटलॉग तक नहीं पहुँचा जा सका।",
+	"retry": "पुनः प्रयास करें"
 }

@@ -93,8 +93,6 @@
 	"kiwix-server-running-message": "Strežnik Kiwix deluje in je dostopen v lokalnem omrežju na:",
 	"kiwix-server-description": "Zagon strežnika omogoča drugim računalnikom v lokalnem omrežju dostop do vaše knjižnice Kiwix z običajnim spletnim brskalnikom.",
 	"fullscreen-notification": "Zdaj ste v celozaslonskem načinu. Pritisnite ESC za izhod!",
-	"online-files": "Spletne datoteke",
-	"local-files": "Lokalne datoteke",
 	"category": "Kategorija",
 	"language": "Jezik",
 	"hide": "Skrij",

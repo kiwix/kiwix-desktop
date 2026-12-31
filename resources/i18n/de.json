@@ -100,8 +100,6 @@
 	"kiwix-server-running-message": "Der Kiwix-Server ist aktiv und ein Zugriff ist möglich im lokalen Netzwerk unter:",
 	"kiwix-server-description": "Wenn ein Server gestartet wird, eröffnet das anderen Rechnern im lokalen Netzwerk die Möglichkeit, mit einem normalen Browser auf Ihre Kiwix-Bibliothek zuzugreifen.",
 	"fullscreen-notification": "Sie sind im Vollbildmodus. Drücken Sie ESC, um ihn zu verlassen!",
-	"online-files": "Online Dateien",
-	"local-files": "Lokale Dateien",
 	"category": "Kategorie",
 	"language": "Sprache",
 	"hide": "Verbergen",

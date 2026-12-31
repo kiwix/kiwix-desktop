@@ -77,8 +77,6 @@
 	"about-version": "Versioun: {{VERSION}}",
 	"about-reporting-problem-title": "Problemer mellen",
 	"about-libraries-title": "Bibliothéiken",
-	"online-files": "Online-Fichieren",
-	"local-files": "Lokal Fichieren",
 	"category": "Kategorie",
 	"language": "Sprooch",
 	"hide": "Verstoppen",
@@ -145,5 +143,7 @@
 	"theme": "Faarfscheema",
 	"theme-system": "System",
 	"theme-light": "Hell",
-	"theme-dark": "Däischter"
+	"theme-dark": "Däischter",
+	"overwrite-file": "Fichier iwwerschreiwen",
+	"overwrite-file-text": "De Fichier <b>{{FILE}}</b> gëtt et schonn. Wëllt Dir en iwwerschreiwen?"
 }

@@ -106,8 +106,6 @@
 	"kiwix-server-running-message": "Le serveur Kiwix est lancé et peut être accédé sur le réseau local à :",
 	"kiwix-server-description": "Démarrer un serveur permet à d’autres ordinateurs du réseau local d’accéder à votre bibliothèque Kiwix avec un navigateur web classique.",
 	"fullscreen-notification": "Vous êtes maintenant en plein écran. Appuyez sur Échap pour quitter !",
-	"online-files": "Fichiers en ligne",
-	"local-files": "Fichiers locaux",
 	"category": "Catégorie",
 	"language": "Langue",
 	"hide": "Masquer",

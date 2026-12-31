@@ -93,8 +93,6 @@
 	"kiwix-server-running-message": "Server Kiwixu pracuje a dá sa naň vstúpiť na miestnej sieti cez:",
 	"kiwix-server-description": "Spustenie serveru umožňuje ostatným počítačom v lokálnej sieti pristupovať do Vašej Kiwix knižnice pomocou štandardného webového prehliadača.",
 	"fullscreen-notification": "Ste v režime celej obrazovky. Pre ukončenie stlačte ESC!",
-	"online-files": "Online súbory",
-	"local-files": "Lokálne súbory",
 	"category": "Kategória",
 	"language": "Jazyk",
 	"hide": "Skryť",

@@ -99,8 +99,6 @@
 	"kiwix-server-running-message": "O servidor Kiwix está em execução e pode ser acessado na rede local em:",
 	"kiwix-server-description": "Iniciar um servidor permite que outros computadores na rede local acessem sua biblioteca Kiwix com um navegador da Web padrão.",
 	"fullscreen-notification": "Agora você está no modo de tela cheia. Pressione ESC para sair!",
-	"online-files": "Arquivos Online",
-	"local-files": "Arquivos locais",
 	"category": "Categoria",
 	"language": "Idioma",
 	"hide": "Ocultar",

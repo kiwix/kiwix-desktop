@@ -94,8 +94,6 @@
 	"kiwix-server-running-message": "Kiwix سرور چلدا پئے تے مقامی نیٹ ورک وچ اتھاں پڄیا ونڄ سڳدا ہے:",
 	"kiwix-server-description": "سرور شروع کرݨ نال مقامی نیٹ ورک وچ ٻئے کمپیوٹر معیاری ویب براؤزر نال تہاݙی Kiwix لائبریری تائیں پڄ سڳدن۔",
 	"fullscreen-notification": "ہݨ تساں پوری سکرین موڈ وچ ہو۔ نکلݨ کیتے ESC دباؤ!",
-	"online-files": "آن لائن فائلاں",
-	"local-files": "مقامی فائلاں",
 	"category": "ونکی",
 	"language": "زبان",
 	"hide": "لُکاؤ",
@@ -197,5 +195,6 @@
 	"theme": "تھیم",
 	"theme-system": "سسٹم",
 	"theme-light": "ہلکا",
-	"theme-dark": "ڳوڑھا"
+	"theme-dark": "ڳوڑھا",
+	"retry": "ولدا کوشش کرو"
 }

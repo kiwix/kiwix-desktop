@@ -90,8 +90,6 @@
 	"kiwix-server-running-message": "Shërbyesi Kiwix Server është në punë dhe mund të përdoret te rrjeti vendor në:",
 	"kiwix-server-description": "Nisja e një shërbyesi u lejon kompjuterave të tjerë në rrjetin vendor të përdorin bibliotekën tuaj Kiwix përmes një shfletuesi standard.",
 	"fullscreen-notification": "Gjendeni nën mënyrën “sa krejt ekrani”. Që të dilni, shtypni tastin ESC!",
-	"online-files": "Kartela Në Linjë",
-	"local-files": "Kartela Vendore",
 	"category": "Kategori",
 	"language": "Gjuhë",
 	"hide": "Fshihe",
