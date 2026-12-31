@@ -94,8 +94,6 @@
 	"kiwix-server-running-message": "שרת ה־Kiwix פעיל וניתן לגשת אליו דרך הרשת המקומית בכתובת:",
 	"kiwix-server-description": "הפעלת שרת מאפשרת למחשבים אחרים ברשת המקומית לגשת לספריית ה־Kiwix שלך דרך דפדפן אינטרנט תקני.",
 	"fullscreen-notification": "הגדלת למסך מלא. ESC ליציאה!",
-	"online-files": "קבצים מקוונים",
-	"local-files": "קבצים מקומיים",
 	"category": "קטגוריה",
 	"language": "שפה",
 	"hide": "הסתרה",

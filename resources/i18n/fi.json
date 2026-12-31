@@ -87,8 +87,6 @@
 	"about-version": "Versio: {{VERSION}}",
 	"about-libraries-title": "Kirjastot",
 	"fullscreen-notification": "Olet nyt koko näytön tilassa. Paina ESC poistuaksesi!",
-	"online-files": "Online-tiedostot",
-	"local-files": "Paikalliset tiedostot",
 	"category": "Luokka",
 	"language": "Kieli",
 	"hide": "Piilota",

@@ -1,7 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Emirkhaniki-Terrible-II"
+			"Emirkhaniki-Terrible-II",
+			"Ильгиз"
 		]
 	},
 	"name": "Татарча",
@@ -36,8 +37,6 @@
 	"delete": "Бетерү",
 	"download": "Йөкләнү",
 	"resume": "Дәвам итү",
-	"online-files": "Онлайн файллар",
-	"local-files": "Локаль файллар",
 	"category": "Категория",
 	"language": "Тел",
 	"hide": "Яшерү",
@@ -53,5 +52,6 @@
 	"speed": "Тизлек",
 	"theme": "Тема",
 	"theme-light": "Ак",
-	"theme-dark": "Караңгы"
+	"theme-dark": "Караңгы",
+	"retry": "Кабатлау"
 }

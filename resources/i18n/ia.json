@@ -91,8 +91,6 @@
 	"kiwix-server-running-message": "Le servitor Kiwix es in execution e disponibile in le rete local a:",
 	"kiwix-server-description": "Initiar un servitor permitte a altere computatores in rete local acceder a tu bibliotheca Kiwix con un navigator web standard.",
 	"fullscreen-notification": "Tu es ora in modo de plen schermo. Preme ESC pro exir!",
-	"online-files": "Files in linea",
-	"local-files": "Files local",
 	"category": "Categoria",
 	"language": "Lingua",
 	"hide": "Celar",

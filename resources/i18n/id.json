@@ -97,8 +97,6 @@
 	"kiwix-server-running-message": "Peladen Kiwix sedang berjalan dan dapat diakses di jaringan lokal di:",
 	"kiwix-server-description": "Memulai sebuah peladen memungkinkan komputer lain di jaringan lokal mengakses pustaka Kiwix Anda dengan peramban web baku.",
 	"fullscreen-notification": "Anda sekarang berada dalam mode layar penuh. Tekan ESC untuk keluar!",
-	"online-files": "File Online",
-	"local-files": "Berkas Lokal",
 	"category": "Kategori",
 	"language": "Bahasa",
 	"hide": "Sembunyikan",

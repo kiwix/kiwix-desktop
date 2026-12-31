@@ -92,7 +92,6 @@
 	"kiwix-server-running-message": "Serwer Kiwix jest uruchomiony i można uzyskać do niego dostęp w sieci lokalnej pod adresem:",
 	"kiwix-server-description": "Uruchomienie serwera umożliwia innym komputerom w sieci lokalnej dostęp do biblioteki Kiwix za pomocą standardowej przeglądarki internetowej.",
 	"fullscreen-notification": "Znajdujesz się w trybie pełnoekranowym. Naciśnij ESC aby z niego wyjść!",
-	"local-files": "Pliki lokalne",
 	"category": "Kategoria",
 	"language": "Język",
 	"hide": "Ukryj",

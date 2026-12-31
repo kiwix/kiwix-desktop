@@ -93,8 +93,6 @@
 	"kiwix-server-running-message": "Kiwix 伺服器正運作中，要在本地網路存取請在：",
 	"kiwix-server-description": "啟動伺服器能允許在本地網路上的其它台電腦以標準網頁瀏覽器來存取您的 Kiwix 文庫。",
 	"fullscreen-notification": "您現在是處在全螢幕模式。若要離開請按下 ESC 鍵！",
-	"online-files": "線上檔案",
-	"local-files": "本地檔案",
 	"category": "分類",
 	"language": "語言",
 	"hide": "隱藏",

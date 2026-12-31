@@ -98,8 +98,6 @@
 	"kiwix-server-running-message": "Kiwix-servern fungerar och kan nås i det lokala nätverket via:",
 	"kiwix-server-description": "Att starta en server låter andra datorer i det lokala nätverket att få tillgång till ditt Kiwix-bibliotek med en vanlig webbläsare.",
 	"fullscreen-notification": "Du har aktiverat fullskärmsläge. Tryck ESC för att avsluta!",
-	"online-files": "Online-filer",
-	"local-files": "Lokala filer",
 	"category": "Kategori",
 	"language": "Språk",
 	"hide": "Dölj",
