@@ -193,5 +193,11 @@
     "theme": "Theme",
     "theme-system": "System",
     "theme-light": "Light",
-    "theme-dark": "Dark"
+    "theme-dark": "Dark",
+    "search-tabs-history-bookmarks": "Search Tabs, History & Bookmarks",
+    "no-results-found": "No results found",
+    "tab": "Tab",
+    "history": "History",
+    "bookmark": "Bookmark",
+    "target": "Target"
 }

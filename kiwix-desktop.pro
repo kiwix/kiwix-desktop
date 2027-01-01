@@ -108,6 +108,7 @@ SOURCES += \
     src/fullscreenwindow.cpp \
     src/fullscreennotification.cpp \
     src/zimview.cpp \
+    src/searchdialog.cpp \
     src/multizimbutton.cpp \
 
 qtHaveModule(texttospeech): SOURCES += src/texttospeechbar.cpp \
@@ -163,6 +164,7 @@ HEADERS += \
     src/fullscreennotification.h \
     src/menuproxystyle.h \
     src/zimview.h \
+    src/searchdialog.h \
     src/portutils.h \
     src/css_constants.h \
     src/multizimbutton.h \

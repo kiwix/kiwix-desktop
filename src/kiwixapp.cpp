@@ -1,4 +1,5 @@
 #include "kiwixapp.h"
+#include "searchdialog.h"
 #include "zim/error.h"
 #include "zim/version.h"
 #include "kiwix/tools.h"
@@ -368,6 +369,14 @@ void KiwixApp::createActions()
       CREATE_ACTION_SHORTCUT(PreviousTabAction, gt("previous-tab"), QKeySequence(Qt::CTRL | Qt::Key_Tab));
       CREATE_ACTION_SHORTCUT(PreviousTabAction, gt("previous-tab"), QKeySequence(Qt::CTRL | Qt::Key_PageDown ));
     }
+
+    CREATE_ACTION_SHORTCUT(SearchTabsHistoryBookmarksAction, gt("search-tabs-history-bookmarks"), QKeySequence(Qt::CTRL | Qt::Key_K));
+    connect(mpa_actions[SearchTabsHistoryBookmarksAction], &QAction::triggered,
+            this, [=]() {
+                SearchDialog dialog(this);
+                dialog.exec();
+            });
+
     DISABLE_ACTION(HistoryBackAction);
     DISABLE_ACTION(HistoryForwardAction);
 

@@ -56,6 +56,9 @@ public:
     // This function returns the count of real tabs.
     int realTabCount() const;
 
+    // Returns the widget at the given stacked widget index, or nullptr.
+    QWidget* widgetAtStackedIndex(int index) const;
+
 protected:
     void mousePressEvent(QMouseEvent *event);
     void paintEvent(QPaintEvent *);

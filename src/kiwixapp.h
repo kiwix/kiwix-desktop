@@ -75,6 +75,7 @@ public:
         ImportReadingListAction,
         ScrollPreviousTabAction,
         ScrollNextTabAction,
+        SearchTabsHistoryBookmarksAction,
         MAX_ACTION
     };
 

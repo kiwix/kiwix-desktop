@@ -128,6 +128,11 @@ int TabBar::realTabCount() const
     return count() < 1 ? 0 : count() - 1;
 }
 
+QWidget *TabBar::widgetAtStackedIndex(int index) const
+{
+    return mp_stackedWidget ? mp_stackedWidget->widget(index) : nullptr;
+}
+
 void TabBar::moveToNextTab()
 {
     const int index = currentIndex();
