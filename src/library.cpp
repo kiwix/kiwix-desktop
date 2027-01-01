@@ -65,11 +65,15 @@ QString Library::openBookFromPath(const QString &zimPath)
 
 std::shared_ptr<zim::Archive> Library::getArchive(const QString &zimId)
 {
-    const auto archive =  mp_library->getArchiveById(zimId.toStdString());
-    if ( ! archive ) {
-        throw std::out_of_range("ZIM file doesn't exist (or cannot be opened)");
+    try {
+        const auto archive =  mp_library->getArchiveById(zimId.toStdString());
+        if ( ! archive ) {
+            throw std::out_of_range("ZIM file doesn't exist (or cannot be opened)");
+        }
+        return archive;
+    } catch ( const std::runtime_error& e ) {
+        throw std::out_of_range( std::string( "Error opening ZIM file: " ) + e.what() );
     }
-    return archive;
 }
 
 std::shared_ptr<zim::Searcher> Library::getSearcher(const QString &zimId)
