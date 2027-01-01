@@ -34,7 +34,7 @@ int RowNode::childCount() const
 
 int RowNode::columnCount() const
 {
-    return 6;
+    return 7;
 }
 
 std::shared_ptr<Node> RowNode::parentItem()

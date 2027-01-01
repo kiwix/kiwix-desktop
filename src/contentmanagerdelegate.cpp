@@ -224,7 +224,7 @@ void ContentManagerDelegate::paint(QPainter *painter, const QStyleOptionViewItem
 
     QStyledItemDelegate::paint(painter, eOpt, index);
 
-    if (index.column() == 5) {
+    if (index.column() == 6) {
         paintBookState(painter, eOpt, index);
     }
 }
@@ -243,7 +243,7 @@ bool ContentManagerDelegate::editorEvent(QEvent *event, QAbstractItemModel *mode
 
         const QPoint clickPoint(portutils::getX(*e), portutils::getY(*e));
 
-        if ( index.column() == 5 && option.rect.contains(clickPoint, true) )
+        if ( index.column() == 6 && option.rect.contains(clickPoint, true) )
             handleLastColumnClicked(index, e, option);
     }
 

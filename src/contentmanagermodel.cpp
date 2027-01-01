@@ -149,13 +149,14 @@ QVariant ContentManagerModel::headerData(int section, Qt::Orientation orientatio
         case 2: return "Date";
         case 3: return "Size";
         case 4: return "Content Type";
+        case 5: return "Language";
         default: return QVariant();
     }
 }
 
 void ContentManagerModel::setBooksData(const BookInfoList& data, const DownloadManager& downloadMgr)
 {
-    rootNode = std::shared_ptr<RowNode>(new RowNode({tr("Icon"), tr("Name"), tr("Date"), tr("Size"), tr("Content Type"), tr("Download")}, "", std::weak_ptr<RowNode>()));
+    rootNode = std::shared_ptr<RowNode>(new RowNode({tr("Icon"), tr("Name"), tr("Date"), tr("Size"), tr("Content Type"), tr("Language"), tr("Download")}, "", std::weak_ptr<RowNode>()));
     beginResetModel();
     bookIdToRowMap.clear();
     for (auto bookItem : data) {
@@ -193,7 +194,8 @@ std::shared_ptr<RowNode> ContentManagerModel::createNode(BookInfo bookItem) cons
                                     RowNode({bookIcon, bookItem["title"],
                                    bookItem["date"],
                                    QString::fromStdString(kiwix::beautifyFileSize(bookItem["size"].toULongLong())),
-                                   bookItem["tags"]
+                                   bookItem["tags"],
+                                   bookItem["language"]
                                    }, id, weakRoot));
     std::weak_ptr<RowNode> weakRowNodePtr = rowNodePtr;
     const auto descNodePtr = std::make_shared<DescriptionNode>(DescriptionNode(bookItem["description"].toString(), weakRowNodePtr));
@@ -212,7 +214,7 @@ bool ContentManagerModel::hasChildren(const QModelIndex &parent) const
 
 void ContentManagerModel::sort(int column, Qt::SortOrder order)
 {
-    if (column == 0 || column == 4 || column == 5)
+    if (column == 0 || column == 4 || column == 5 || column == 6)
         return;
 
     QString sortBy = "";
@@ -256,7 +258,7 @@ void ContentManagerModel::updateDownload(QString bookId)
 
     if ( it != bookIdToRowMap.constEnd() ) {
         const size_t row = it.value();
-        triggerDataUpdateAt( this->index(row, 5) );
+        triggerDataUpdateAt( this->index(row, 6) );
     }
 }
 
@@ -273,6 +275,6 @@ void ContentManagerModel::setDownloadState(QString bookId, std::shared_ptr<Downl
 
     const size_t row = it.value();
     getRowNode(row)->setDownloadState(ds);
-    triggerDataUpdateAt( this->index(row, 5) );
+    triggerDataUpdateAt( this->index(row, 6) );
 }
 

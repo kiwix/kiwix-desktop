@@ -78,6 +78,7 @@ ContentManager::ContentManager(Library* library)
     header->setSectionResizeMode(2, QHeaderView::Fixed);
     header->setSectionResizeMode(3, QHeaderView::Fixed);
     header->setSectionResizeMode(4, QHeaderView::Fixed);
+    header->setSectionResizeMode(5, QHeaderView::Fixed);
     header->setDefaultAlignment(Qt::AlignLeft);
     header->setStretchLastSection(false);
     header->setSectionsClickable(true);
@@ -85,7 +86,8 @@ ContentManager::ContentManager(Library* library)
     treeView->setWordWrap(true);
     treeView->resizeColumnToContents(4);
     treeView->setColumnWidth(0, 70);
-    treeView->setColumnWidth(5, 120);
+    treeView->setColumnWidth(5, 100);
+    treeView->setColumnWidth(6, 120);
     // TODO: set width for all columns based on viewport
     treeView->setAllColumnsShowFocus(true);
 
@@ -131,7 +133,7 @@ void ContentManager::updateModel()
 {
     const auto bookIds = getBookIds();
     BookInfoList bookList;
-    QStringList keys = {"title", "tags", "date", "id", "size", "description", "favicon"};
+    QStringList keys = {"title", "tags", "date", "id", "size", "description", "favicon", "language"};
     for (auto bookId : bookIds) {
         auto mp = getBookInfos(bookId, keys);
         bookList.append(mp);
@@ -385,6 +387,7 @@ QVariant getBookAttribute(const kiwix::Book& b, const QString& a)
     if ( a == "favicon")      return getFaviconDataOrUrl(b);
     if ( a == "size" )        return QString::number(b.getSize());
     if ( a == "tags" )        return getBookTags(b);
+    if ( a == "language" )    return QString::fromStdString(b.getLanguage());
 
     return QVariant();
 }
