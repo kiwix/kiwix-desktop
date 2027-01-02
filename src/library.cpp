@@ -7,6 +7,7 @@
 
 #include <QtDebug>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QFileInfo>
 
 
 class LibraryManipulator: public kiwix::LibraryManipulator {
@@ -37,7 +38,16 @@ void Library::load(const QString& libraryDirectory)
     m_libraryDirectory = libraryDirectory;
     auto manager = kiwix::Manager(LibraryManipulator(this));
     manager.readFile(kiwix::appendToDirectory(m_libraryDirectory.toStdString(),"library.opds"));
-    manager.readBookmarkFile(kiwix::appendToDirectory(m_libraryDirectory.toStdString(),"library.bookmarks.xml"));
+    const QString bookmarksFile = QDir(libraryDirectory).filePath("library.bookmarks.xml");
+    // A missing file is normal for a new profile. If an existing file cannot
+    // be parsed, keep it untouched: saving the empty in-memory list would
+    // otherwise destroy the user's bookmarks.
+    m_bookmarksFileCanBeSaved = !QFileInfo::exists(bookmarksFile)
+        || manager.readBookmarkFile(bookmarksFile.toStdString());
+    if (!m_bookmarksFileCanBeSaved) {
+        qWarning() << "Could not read bookmarks file; preserving it:"
+                   << bookmarksFile;
+    }
     emit(booksChanged());
 }
 
@@ -219,7 +229,10 @@ void Library::save()
         return;
     }
     mp_library->writeAsOPDS(kiwix::appendToDirectory(m_libraryDirectory.toStdString(),"library.opds"));
-    mp_library->writeBookmarksToFile(kiwix::appendToDirectory(m_libraryDirectory.toStdString(), "library.bookmarks.xml"));
+    if (m_bookmarksFileCanBeSaved) {
+        mp_library->writeBookmarksToFile(
+            kiwix::appendToDirectory(m_libraryDirectory.toStdString(), "library.bookmarks.xml"));
+    }
 }
 
 Library::QStringSet Library::getLibraryZimsFromDir(QString dir) const
@@ -250,6 +263,7 @@ bool Library::readBookMarksFile(const std::string &filename)
     if (!manager.readBookmarkFile(filename))
         return false;
 
+    m_bookmarksFileCanBeSaved = true;
     emit bookmarksChanged();
     return true;
 }
