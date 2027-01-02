@@ -1159,7 +1159,8 @@ void ContentManager::MonitoredZimFileInfo::updateStatus(const MonitoredZimFileIn
     if ( prevInfo.status == PROCESS_LATER ) {
         this->status = DEFERRED_PROCESSING_ALREADY_PENDING;
     } else if ( this->lastModified == prevInfo.lastModified
-             && this->size == prevInfo.size ) {
+             && this->size == prevInfo.size
+             && this->splitPartsState == prevInfo.splitPartsState ) {
         this->status = prevInfo.failedRecently()
                      ? PROCESS_LATER
                      : UNCHANGED_KNOWN_BAD_ZIM_FILE;
@@ -1188,7 +1189,8 @@ ContentManager::MonitoredZimFileInfo ContentManager::getMonitoredZimFileInfo(QSt
             const QFileInfo part(pathStem + QChar('a' + i / 26) + QChar('a' + i % 26));
             if ( !part.exists() )
                 break;
-            zimFileInfo.size += part.size();
+            zimFileInfo.splitPartsState += QString("%1:%2;").arg(part.size())
+                    .arg(part.lastModified().toMSecsSinceEpoch());
             zimFileInfo.lastModified = std::max(zimFileInfo.lastModified, part.lastModified());
         }
     }

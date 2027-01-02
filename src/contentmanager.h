@@ -146,6 +146,7 @@ private: // types
         ZimFileStatus status = PROCESS_NOW;
         QDateTime lastModified;
         qint64 size = 0;
+        QString splitPartsState; // size and mtime of each later split part
         QDateTime lastFailure;
     };
 
