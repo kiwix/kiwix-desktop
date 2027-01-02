@@ -13,6 +13,7 @@
 #include <QSaveFile>
 #include <QMessageBox>
 #include "contentmanagermodel.h"
+#include <zim/archive.h>
 #include <zim/error.h>
 #include <zim/item.h>
 #include <QHeaderView>
@@ -693,7 +694,8 @@ static const char MSG_FOR_PREVENTED_RMSTAR_OPERATION[] = R"(
 void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, bool moveToTrash)
 {
     const std::string dirPath = kiwix::removeLastPathElement(bookPath);
-    const std::string fileGlob = kiwix::getLastPathElement(bookPath) + "*";
+    const std::string fileName = kiwix::getLastPathElement(bookPath);
+    const std::string fileGlob = fileName + "*";
 
     if ( fileGlob == "*" ) {
         std::cerr << MSG_FOR_PREVENTED_RMSTAR_OPERATION << std::endl;
@@ -701,7 +703,25 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
     }
 
     QDir dir(QString::fromStdString(dirPath), QString::fromStdString(fileGlob));
-    for(const QString& file: dir.entryList()) {
+    QStringList files;
+    const QString qFileName = QString::fromStdString(fileName);
+    const bool isLegacySplit = qFileName.endsWith(".zim")
+            && !dir.exists(qFileName) && dir.exists(qFileName + "aa");
+    if ( qFileName.endsWith(".zimaa") || isLegacySplit ) {
+        // A split ZIM: collect all of its parts, even after a gap.
+        // libzim < 9.7.0 stores the path of book.zimaa as book.zim
+        const QString stem = isLegacySplit ? qFileName : qFileName.chopped(2);
+        for (int i = 0; i < 26 * 26; ++i) {
+            const QString part = stem + QChar('a' + i / 26) + QChar('a' + i % 26);
+            if ( dir.exists(part) )
+                files.append(part);
+        }
+    } else if ( qFileName.endsWith(".zim") ) {
+        files.append(qFileName);
+    } else {
+        files = dir.entryList();
+    }
+    for(const QString& file: files) {
         if (moveToTrash)
             QFile::moveToTrash(dir.filePath(file));
         else
@@ -1021,7 +1041,19 @@ void ContentManager::resetKnownZims(QStringSet dirList)
     for (auto dir : dirList) {
         if (dir != "") {
             auto& zimsInDir = m_knownZimsInDir[dir];
-            for ( const auto& fname : mp_library->getLibraryZimsFromDir(dir) ) {
+            for ( auto fname : mp_library->getLibraryZimsFromDir(dir) ) {
+                // libzim < 9.7.0 stores the path of a split book.zimaa as book.zim
+                const QString path = dir + "/" + fname;
+                if ( !QFile::exists(path) && QFile::exists(path + "aa") ) {
+                    // Only if it is the same book, not merely the same name
+                    try {
+                        const zim::Archive archive((path + "aa").toStdString());
+                        const auto nativePath = QDir::toNativeSeparators(path).toStdString();
+                        const auto book = mp_library->getKiwixLibrary()->getBookByPath(nativePath);
+                        if ( book.getId() == std::string(archive.getUuid()) )
+                            fname += "aa";
+                    } catch (const std::exception&) {}
+                }
                 zimsInDir.insert(fname, libraryZimFileInfo);
             }
         }
@@ -1043,7 +1075,16 @@ void ContentManager::handleDisappearedZimFiles(const QString& dirPath, const QSt
         const auto bookPath = QDir::toNativeSeparators(dirPath + "/" + file);
         try {
             DBGOUT("directory monitoring: file disappeared: " << bookPath);
-            const auto book = kiwixLib->getBookByPath(bookPath.toStdString());
+            const auto book = [&]() {
+                try {
+                    return kiwixLib->getBookByPath(bookPath.toStdString());
+                } catch (const std::out_of_range&) {
+                    if ( !file.endsWith(".zimaa") || QFile::exists(bookPath.chopped(2)) )
+                        throw;
+                    // libzim < 9.7.0 stores the path without the trailing "aa"
+                    return kiwixLib->getBookByPath(bookPath.chopped(2).toStdString());
+                }
+            }();
             if ( handleDisappearedBook(QString::fromStdString(book.getId())) ) {
                 zimsInDir.remove(file);
             }
@@ -1122,7 +1163,8 @@ void ContentManager::MonitoredZimFileInfo::updateStatus(const MonitoredZimFileIn
     if ( prevInfo.status == PROCESS_LATER ) {
         this->status = DEFERRED_PROCESSING_ALREADY_PENDING;
     } else if ( this->lastModified == prevInfo.lastModified
-             && this->size == prevInfo.size ) {
+             && this->size == prevInfo.size
+             && this->splitPartsState == prevInfo.splitPartsState ) {
         this->status = prevInfo.failedRecently()
                      ? PROCESS_LATER
                      : UNCHANGED_KNOWN_BAD_ZIM_FILE;
@@ -1142,6 +1184,20 @@ ContentManager::MonitoredZimFileInfo ContentManager::getMonitoredZimFileInfo(QSt
     const QFileInfo fileInfo(bookPath);
     zimFileInfo.lastModified = fileInfo.lastModified();
     zimFileInfo.size = fileInfo.size();
+
+    if ( fileName.endsWith(".zimaa") ) {
+        // The other parts of a split ZIM may still be being copied after the
+        // first one is complete, so they must be taken into account too.
+        const QString pathStem = bookPath.chopped(2);
+        for (int i = 1; i < 26 * 26; ++i) {
+            const QFileInfo part(pathStem + QChar('a' + i / 26) + QChar('a' + i % 26));
+            if ( !part.exists() )
+                break;
+            zimFileInfo.splitPartsState += QString("%1:%2;").arg(part.size())
+                    .arg(part.lastModified().toMSecsSinceEpoch());
+            zimFileInfo.lastModified = std::max(zimFileInfo.lastModified, part.lastModified());
+        }
+    }
 
     const auto& zimsInDir = m_knownZimsInDir[dir];
     const auto fileInfoEntry = zimsInDir.constFind(fileName);
@@ -1199,7 +1255,7 @@ void ContentManager::updateLibraryFromDir(QString dirPath)
     const QStringSet zimsPresentInLib = getLibraryZims(dirPath);
 
     QStringSet zimsInDir;
-    for (const auto &file : dir.entryList({"*.zim"})) {
+    for (const auto &file : dir.entryList({"*.zim", "*.zimaa"})) {
         zimsInDir.insert(file);
     }
 
