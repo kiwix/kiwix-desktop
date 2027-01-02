@@ -705,15 +705,19 @@ void ContentManager::eraseBookFilesFromComputer(const std::string& bookPath, boo
     QDir dir(QString::fromStdString(dirPath), QString::fromStdString(fileGlob));
     QStringList files;
     const QString qFileName = QString::fromStdString(fileName);
-    if ( qFileName.endsWith(".zimaa") ) {
-        // A split ZIM: collect the consecutive parts .zimaa, .zimab, ...
-        const QString stem = qFileName.chopped(2);
+    const bool isLegacySplit = qFileName.endsWith(".zim")
+            && !dir.exists(qFileName) && dir.exists(qFileName + "aa");
+    if ( qFileName.endsWith(".zimaa") || isLegacySplit ) {
+        // A split ZIM: collect all of its parts, even after a gap.
+        // libzim < 9.7.0 stores the path of book.zimaa as book.zim
+        const QString stem = isLegacySplit ? qFileName : qFileName.chopped(2);
         for (int i = 0; i < 26 * 26; ++i) {
             const QString part = stem + QChar('a' + i / 26) + QChar('a' + i % 26);
-            if ( !dir.exists(part) )
-                break;
-            files.append(part);
+            if ( dir.exists(part) )
+                files.append(part);
         }
+    } else if ( qFileName.endsWith(".zim") ) {
+        files.append(qFileName);
     } else {
         files = dir.entryList();
     }
