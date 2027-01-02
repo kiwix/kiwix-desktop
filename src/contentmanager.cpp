@@ -1143,6 +1143,19 @@ ContentManager::MonitoredZimFileInfo ContentManager::getMonitoredZimFileInfo(QSt
     zimFileInfo.lastModified = fileInfo.lastModified();
     zimFileInfo.size = fileInfo.size();
 
+    if ( fileName.endsWith(".zimaa") ) {
+        // The other parts of a split ZIM may still be being copied after the
+        // first one is complete, so they must be taken into account too.
+        const QString pathStem = bookPath.chopped(2);
+        for (int i = 1; i < 26 * 26; ++i) {
+            const QFileInfo part(pathStem + QChar('a' + i / 26) + QChar('a' + i % 26));
+            if ( !part.exists() )
+                break;
+            zimFileInfo.size += part.size();
+            zimFileInfo.lastModified = std::max(zimFileInfo.lastModified, part.lastModified());
+        }
+    }
+
     const auto& zimsInDir = m_knownZimsInDir[dir];
     const auto fileInfoEntry = zimsInDir.constFind(fileName);
     if ( fileInfoEntry != zimsInDir.constEnd() ) {
@@ -1199,7 +1212,7 @@ void ContentManager::updateLibraryFromDir(QString dirPath)
     const QStringSet zimsPresentInLib = getLibraryZims(dirPath);
 
     QStringSet zimsInDir;
-    for (const auto &file : dir.entryList({"*.zim"})) {
+    for (const auto &file : dir.entryList({"*.zim", "*.zimaa"})) {
         zimsInDir.insert(file);
     }
 
