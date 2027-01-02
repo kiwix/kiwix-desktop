@@ -61,6 +61,7 @@ signals:
 private:
     kiwix::LibraryPtr mp_library;
     QString m_libraryDirectory;
+    bool m_bookmarksFileCanBeSaved = true;
 friend class LibraryManipulator;
 };
 
