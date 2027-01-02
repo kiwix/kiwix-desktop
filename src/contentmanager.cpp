@@ -13,6 +13,7 @@
 #include <QSaveFile>
 #include <QMessageBox>
 #include "contentmanagermodel.h"
+#include <zim/archive.h>
 #include <zim/error.h>
 #include <zim/item.h>
 #include <QHeaderView>
@@ -1038,8 +1039,17 @@ void ContentManager::resetKnownZims(QStringSet dirList)
             auto& zimsInDir = m_knownZimsInDir[dir];
             for ( auto fname : mp_library->getLibraryZimsFromDir(dir) ) {
                 // libzim < 9.7.0 stores the path of a split book.zimaa as book.zim
-                if ( !QFile::exists(dir + "/" + fname) && QFile::exists(dir + "/" + fname + "aa") )
-                    fname += "aa";
+                const QString path = dir + "/" + fname;
+                if ( !QFile::exists(path) && QFile::exists(path + "aa") ) {
+                    // Only if it is the same book, not merely the same name
+                    try {
+                        const zim::Archive archive((path + "aa").toStdString());
+                        const auto nativePath = QDir::toNativeSeparators(path).toStdString();
+                        const auto book = mp_library->getKiwixLibrary()->getBookByPath(nativePath);
+                        if ( book.getId() == std::string(archive.getUuid()) )
+                            fname += "aa";
+                    } catch (const std::exception&) {}
+                }
                 zimsInDir.insert(fname, libraryZimFileInfo);
             }
         }
@@ -1065,7 +1075,7 @@ void ContentManager::handleDisappearedZimFiles(const QString& dirPath, const QSt
                 try {
                     return kiwixLib->getBookByPath(bookPath.toStdString());
                 } catch (const std::out_of_range&) {
-                    if ( !file.endsWith(".zimaa") )
+                    if ( !file.endsWith(".zimaa") || QFile::exists(bookPath.chopped(2)) )
                         throw;
                     // libzim < 9.7.0 stores the path without the trailing "aa"
                     return kiwixLib->getBookByPath(bookPath.chopped(2).toStdString());
